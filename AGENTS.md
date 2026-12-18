@@ -27,7 +27,7 @@ GOV.UK (scrapy)
     → Next.js webapp (OUTCOMES_INDEX env)
 ```
 
-The scraper also **reads** the webapp API (`API_BASE/outcomes`) to decide which outcomes to re-check (unterminated cases, last-updated watermark). That creates a **feedback loop**: indexed `display` shape must stay compatible with what `UpdatedOutcomesSpider` expects (`reference`, `cacUrl`, `lastUpdated`, `state`).
+The scraper also **reads** the webapp API (`API_BASE/outcomes`) to decide which outcomes to re-check (unterminated cases, and the last event date: newest `keyDates.lastEvent` among terminated outcomes). That creates a **feedback loop**: indexed `display` shape must stay compatible with what `UpdatedOutcomesSpider` expects (`reference`, `cacUrl`, `keyDates.lastEvent`), and the API must keep accepting the query params it sends (`state`, `sort=lastEvent-desc`, `events.date.from`).
 
 Orchestration: AWS Step Functions (`terraform/state-machine/pipeline.asl.json`). Scheduled runs pass `{"indexSuffix": "1012"}` so production uses suffixed indices (`outcomes-raw-1012`, etc.).
 
@@ -119,7 +119,7 @@ This API is consumed by:
 1. **The search UI** (could call it client-side; currently uses server-side `getOutcomes` directly on pages)
 2. **The scraper Lambda** (`API_BASE` → `https://<vercel-domain>/api/outcomes`) for incremental re-scraping
 
-Fields the scraper depends on from each `outcome` in that response: `reference`, `cacUrl`, `lastUpdated`, and `state.value`. Breaking or renaming these breaks incremental scraping.
+Fields the scraper depends on from each `outcome` in that response: `reference`, `cacUrl`, and `keyDates.lastEvent`, plus the top-level `nextPage`. It also relies on the `state`, `sort=lastEvent-desc` and `events.date.from` query params. Breaking or renaming these breaks incremental scraping.
 
 ### Pages
 
@@ -158,7 +158,7 @@ All pipeline indices use `"dynamic": "strict"`. **Adding a field without updatin
 {
   "indexSuffix": "1012",
   "limitItems": null,
-  "forceLastUpdated": null,
+  "forceLastEvent": null,
   "redrive": { "complete": false, "augment": true, "ids": ["..."] }
 }
 ```
