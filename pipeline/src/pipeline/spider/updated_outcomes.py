@@ -3,7 +3,7 @@ from typing import Optional
 from datetime import datetime
 from scrapy import Request
 
-from .. import london_date
+from .. import london_iso_date
 from ..transforms.events_machine import unterminated_states, terminal_states
 from .cac_outcome_spider import CacOutcomeSpider
 from . import govuk
@@ -23,7 +23,7 @@ class UpdatedOutcomesSpider(CacOutcomeSpider):
     @property
     def start_date(self):
         str_date = self.outcomes_settings.get("START_DATE")
-        return london_date(str_date) if str_date else None
+        return london_iso_date(str_date) if str_date else None
 
     @property
     def unterminated_outcomes_age_limit(self):
@@ -32,7 +32,7 @@ class UpdatedOutcomesSpider(CacOutcomeSpider):
     @property
     def force_last_event(self):
         str_date = self.outcomes_settings.get("FORCE_LAST_EVENT")
-        return london_date(str_date) if str_date else None
+        return london_iso_date(str_date) if str_date else None
 
     async def get_last_event(self):
         if self.force_last_event:
@@ -46,7 +46,7 @@ class UpdatedOutcomesSpider(CacOutcomeSpider):
                 response = await client.get(f"{self.api_base}/outcomes", params=params)
                 response.raise_for_status()
                 data = response.json()
-                return london_date(data["outcomes"][0]["keyDates"]["lastEvent"])
+                return london_iso_date(data["outcomes"][0]["keyDates"]["lastEvent"])
             except (httpx.HTTPStatusError, KeyError):
                 return self.start_date
 
@@ -62,7 +62,7 @@ class UpdatedOutcomesSpider(CacOutcomeSpider):
                         yield {
                             "reference": outcome["reference"],
                             "cacUrl": outcome["cacUrl"],
-                            "lastEvent": london_date(
+                            "lastEvent": london_iso_date(
                                 outcome["keyDates"]["lastEvent"]
                             ),
                         }
@@ -104,7 +104,7 @@ class UpdatedOutcomesSpider(CacOutcomeSpider):
         for outcome_url, list_date in govuk.list_items(
             response, "trade-union-recognition"
         ):
-            outcome_last_updated = london_date(list_date)
+            outcome_last_updated = london_iso_date(list_date)
             if outcome_last_updated >= last_event:
                 yield Request(url=outcome_url)
 
