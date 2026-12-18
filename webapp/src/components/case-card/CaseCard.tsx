@@ -99,6 +99,24 @@ export function CaseDetails({
   );
 }
 
+const filterLinkClass =
+  "text-primary underline underline-offset-4 hover:font-medium";
+
+/** A link that filters the search page by the value it shows. */
+export function FilterLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link href={href} className={filterLinkClass}>
+      {children}
+    </Link>
+  );
+}
+
 export function UnionLinks({
   unions,
   hrefFor,
@@ -109,12 +127,7 @@ export function UnionLinks({
 }) {
   return unions.map((unionName, i) => (
     <Fragment key={unionName}>
-      <Link
-        href={hrefFor(unionName)}
-        className="text-primary underline underline-offset-4 hover:font-medium"
-      >
-        {unionName}
-      </Link>
+      <FilterLink href={hrefFor(unionName)}>{unionName}</FilterLink>
       {i !== unions.length - 1 ? ", " : null}
     </Fragment>
   ));

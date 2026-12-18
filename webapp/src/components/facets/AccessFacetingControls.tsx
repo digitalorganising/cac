@@ -69,12 +69,22 @@ async function Mobile({
 }
 
 export default function AccessFacetingControls({
-  options: { query, "parties.unions": unions, reference },
+  options: {
+    query,
+    "parties.unions": unions,
+    "parties.employer": employer,
+    reference,
+  },
 }: {
   options: GetAccessCasesOptions;
 }) {
   const facetsPromise = getAccessFacets(
-    { query, "parties.unions": unions, reference },
+    {
+      query,
+      "parties.unions": unions,
+      "parties.employer": employer,
+      reference,
+    },
     accessSearchParamsCache.get("debug"),
   );
   return (

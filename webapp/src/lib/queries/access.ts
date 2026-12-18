@@ -21,7 +21,7 @@ import { Bucket, facetAgg, normalizeBuckets } from "./facets";
 // Access cases live in their own index, with a subset of the recognition filters.
 export type AccessFilterOptions = Pick<
   FilterOptions,
-  "parties.unions" | "reference"
+  "parties.unions" | "parties.employer" | "reference"
 >;
 
 export type AccessSortKey = (typeof accessSortKeys)[number];
@@ -48,6 +48,7 @@ export const accessParamsToOptions = (
     size: pageSize,
     query: params.query ?? undefined,
     "parties.unions": params["parties.unions"],
+    "parties.employer": params["parties.employer"],
     reference: params.reference ? [params.reference] : undefined,
     sortKey,
     sortOrder,

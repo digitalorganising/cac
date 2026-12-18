@@ -59,6 +59,7 @@ const sharedParsers = {
   query: parseAsString,
   page: parseAsInteger.withDefault(1),
   "parties.unions": parseAsUniqueArrayOf(parseAsString),
+  "parties.employer": parseAsUniqueArrayOf(parseAsString),
   reference: parseAsString,
   debug: parseAsBoolean.withDefault(false),
 };
@@ -68,7 +69,7 @@ export const appSearchParamsParser = {
   page: sharedParsers.page,
   sort: parseAsStringLiteral(sortPermutations).withDefault("relevance-desc"),
   "parties.unions": sharedParsers["parties.unions"],
-  "parties.employer": parseAsUniqueArrayOf(parseAsString),
+  "parties.employer": sharedParsers["parties.employer"],
   reference: sharedParsers.reference,
   state: parseAsUniqueArrayOf(parseAsStringLiteral(outcomeStates)),
   "bargainingUnit.size.from": parseAsInteger,
@@ -112,6 +113,7 @@ export const accessSearchParamsParser = {
     "relevance-desc",
   ),
   "parties.unions": sharedParsers["parties.unions"],
+  "parties.employer": sharedParsers["parties.employer"],
   reference: sharedParsers.reference,
   debug: sharedParsers.debug,
 };

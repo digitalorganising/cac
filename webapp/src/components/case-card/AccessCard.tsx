@@ -5,7 +5,13 @@ import {
   addParamValue,
 } from "@/lib/search-params";
 import { AccessCase } from "@/lib/types";
-import { CaseCard, CaseDetails, StateBadge, UnionLinks } from "./CaseCard";
+import {
+  CaseCard,
+  CaseDetails,
+  FilterLink,
+  StateBadge,
+  UnionLinks,
+} from "./CaseCard";
 
 type Props = {
   accessCase: AccessCase;
@@ -45,7 +51,19 @@ export default function AccessCard({
           </dd>
 
           <dt>Employer</dt>
-          <dd>{accessCase.parties.employer}</dd>
+          <dd>
+            <FilterLink
+              href={accessUrl(
+                addParamValue(
+                  params,
+                  "parties.employer",
+                  accessCase.parties.employer,
+                ),
+              )}
+            >
+              {accessCase.parties.employer}
+            </FilterLink>
+          </dd>
         </CaseDetails>
       }
     />
