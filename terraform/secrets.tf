@@ -14,6 +14,9 @@ module "opensearch_credentials" {
     module.indexer.role.name,
     module.scraper.role.name,
     module.company_disambiguator.role.name,
+    module.right_of_access_scraper.role.name,
+    module.right_of_access_augmenter.role.name,
+    module.right_of_access_indexer.role.name,
     aws_iam_role.cac_webapp_vercel.name,
     aws_iam_role.github_actions.name
   ]

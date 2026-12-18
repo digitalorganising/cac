@@ -66,8 +66,11 @@ resource "aws_cloudwatch_event_rule" "pipeline_alerts" {
     source      = ["aws.states"]
     detail-type = ["Step Functions Execution Status Change"]
     detail = {
-      status          = ["FAILED"],
-      stateMachineArn = [module.pipeline_step_function.state_machine_arn]
+      status = ["FAILED"],
+      stateMachineArn = [
+        module.pipeline_step_function.state_machine_arn,
+        module.right_of_access_step_function.state_machine_arn
+      ]
     }
   })
 }

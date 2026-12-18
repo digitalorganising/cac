@@ -168,7 +168,9 @@ GOV.UK #right-of-access sections (2026+)
 - The scraper fetches cases listed since the newest `filter.lastUpdated` in `right-of-access-indexed` (its last event), falling back to 2026-01-01. `forceLastEvent` overrides this. It does not call the webapp API.
 - There is no state machine and no company disambiguation. Events: `application_received` only (`right_of_access/events.py`).
 - Parties are copied into `full_text`, because the document text is boilerplate.
-- Not yet deployed or read by the webapp.
+- Orchestrated by its own Step Function, `right-of-access-pipeline` (`terraform/state-machine/right-of-access-pipeline.asl.json`): Scraper → distributed Map → Augmenter → Indexer, with no disambiguation branch. It runs on its own schedule (`check-right-of-access`), with the same cron and `{"indexSuffix": "1012"}` as recognition. Failures alert through the same SNS topic.
+- The Lambdas are `pipeline-right-of-access-{scraper,augmenter,indexer}` (`terraform/pipeline.tf`), built from the same image. CI updates them alongside the others (`.github/workflows/pipeline.yml`, `gha.tf`).
+- Vercel has `RIGHT_OF_ACCESS_INDEX` (`right-of-access-indexed-1012`), but the webapp does not read it yet.
 
 ## Step Functions: Lambda payloads and handoffs
 
@@ -385,7 +387,7 @@ Set `MOCK_LLM=1` on augmenter to use `mock_augmentation.py` instead of live Gemi
 | Concern | File |
 |---------|------|
 | Lambda shared I/O (`DocumentRef`, `map_doc`) | `pipeline/src/lambdas/__init__.py` |
-| Step Function definition | `terraform/state-machine/pipeline.asl.json` |
+| Step Function definition | `terraform/state-machine/pipeline.asl.json` (Right of Access: `right-of-access-pipeline.asl.json`) |
 | Merge decisions → outcome | `pipeline/src/pipeline/decisions_to_outcomes.py` |
 | Build indexed document | `pipeline/src/pipeline/transforms/__init__.py` `transform_for_index` |
 | Scraper item shape | `pipeline/src/pipeline/spider/cac_outcome_spider.py` |

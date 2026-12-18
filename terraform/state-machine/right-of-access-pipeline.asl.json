@@ -1,0 +1,101 @@
+{
+  "Comment": "Right of Access pipeline: scrape, then per-ref augment and index",
+  "StartAt": "Scraper",
+  "States": {
+    "Scraper": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "Map",
+      "QueryLanguage": "JSONata",
+      "Arguments": {
+        "FunctionName": "${scraper_lambda_arn}",
+        "Payload": "{% $states.input %}"
+      },
+      "Output": "{% $states.result.Payload %}"
+    },
+    "Map": {
+      "Type": "Map",
+      "Label": "${map_run_label}",
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "ExecutionType": "STANDARD",
+          "Mode": "DISTRIBUTED"
+        },
+        "StartAt": "Augmenter",
+        "States": {
+          "Augmenter": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException"
+                ],
+                "IntervalSeconds": 1,
+                "MaxAttempts": 3,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "QueryLanguage": "JSONata",
+            "Arguments": {
+              "FunctionName": "${augmenter_lambda_arn}",
+              "Payload": {
+                "ref": "{% $states.input %}"
+              }
+            },
+            "Output": "{% $states.result.Payload %}",
+            "Next": "Indexer"
+          },
+          "Indexer": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException"
+                ],
+                "IntervalSeconds": 1,
+                "MaxAttempts": 3,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "QueryLanguage": "JSONata",
+            "Arguments": {
+              "Payload": "{% $states.input %}",
+              "FunctionName": "${indexer_lambda_arn}"
+            },
+            "End": true
+          }
+        }
+      },
+      "Next": "Success",
+      "QueryLanguage": "JSONata",
+      "MaxConcurrency": 3
+    },
+    "Success": {
+      "Type": "Succeed"
+    }
+  }
+}
