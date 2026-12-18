@@ -1,5 +1,5 @@
-from pipeline.right_of_access.merge import fetch_decisions, merge_decisions
-from pipeline.right_of_access.transform import transform_for_index
+from pipeline.access.merge import fetch_decisions, merge_decisions
+from pipeline.access.transform import transform_for_index
 from pipeline.services.opensearch_utils import get_mapping_from_path
 
 from . import DocumentRef, RefEvent, client, lambda_friendly_run_async, map_doc
@@ -18,17 +18,15 @@ async def process_event(event: RefEvent):
     )
     outcome = merge_decisions(decisions)
     if outcome is None:
-        print(f"No Right of Access case for {reference!r} (ref {decision_ref.id!r})")
+        print(f"No access case for {reference!r} (ref {decision_ref.id!r})")
         return None
 
     return await map_doc(
         outcome,
         DocumentRef(_id=outcome.id, _index=decision_ref.index),
         transform=transform_for_index,
-        dest_namespace="right-of-access-indexed",
-        dest_mapping=get_mapping_from_path(
-            "./index_mappings/right_of_access_indexed.json"
-        ),
+        dest_namespace="access-indexed",
+        dest_mapping=get_mapping_from_path("./index_mappings/access_indexed.json"),
     )
 
 

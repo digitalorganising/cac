@@ -1,29 +1,25 @@
 from ..transforms import flatten_facets, get_parties
-from .documents import RightOfAccessDocumentType
-from .events import RightOfAccessEventType, events_from_outcome
-from .types import RightOfAccessOutcome
+from .documents import AccessDocumentType
+from .events import AccessEventType, events_from_outcome
+from .types import AccessOutcome
 
 
-def _event_date(events: list[dict], event_type: RightOfAccessEventType) -> str | None:
+def _event_date(events: list[dict], event_type: AccessEventType) -> str | None:
     return next(
         (e["date"] for e in events if e["type"]["value"] == event_type.value), None
     )
 
 
-def transform_for_index(outcome: RightOfAccessOutcome) -> dict:
-    """Build the right-of-access-indexed document for one case."""
+def transform_for_index(outcome: AccessOutcome) -> dict:
+    """Build the access-indexed document for one case."""
     parties = get_parties(outcome.outcome_title)
     events = [
         e.model_dump(by_alias=True, mode="json") for e in events_from_outcome(outcome)
     ]
     key_dates = {
-        "applicationReceived": _event_date(
-            events, RightOfAccessEventType.ApplicationReceived
-        )
+        "applicationReceived": _event_date(events, AccessEventType.ApplicationReceived)
     }
-    documents = {
-        RightOfAccessDocumentType(k).value: v for k, v in outcome.documents.items()
-    }
+    documents = {AccessDocumentType(k).value: v for k, v in outcome.documents.items()}
 
     return {
         "id": outcome.id,

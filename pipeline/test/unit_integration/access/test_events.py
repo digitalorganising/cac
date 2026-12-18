@@ -1,11 +1,11 @@
-from pipeline.right_of_access.events import events_from_outcome
-from pipeline.right_of_access.types import RightOfAccessOutcome
+from pipeline.access.events import events_from_outcome
+from pipeline.access.types import AccessOutcome
 
 URL = "https://www.gov.uk/government/publications/cac-outcome-unison-example"
 
 
 def outcome(extracted_data):
-    return RightOfAccessOutcome.model_validate(
+    return AccessOutcome.model_validate(
         {
             "id": "FTA/01/2026",
             "last_updated": "2026-11-24T07:01:30+00:00",

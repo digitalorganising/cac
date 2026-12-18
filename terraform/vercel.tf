@@ -47,10 +47,10 @@ resource "vercel_project_environment_variable" "cac_webapp_outcomes_index" {
   }
 }
 
-resource "vercel_project_environment_variable" "cac_webapp_right_of_access_index" {
+resource "vercel_project_environment_variable" "cac_webapp_access_index" {
   project_id = vercel_project.cac_webapp.id
-  key        = "RIGHT_OF_ACCESS_INDEX"
-  value      = "right-of-access-indexed-1012"
+  key        = "ACCESS_INDEX"
+  value      = "access-indexed-1012"
   target     = local.vercel_envs
   sensitive  = false
 }

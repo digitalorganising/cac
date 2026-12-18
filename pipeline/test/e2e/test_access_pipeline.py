@@ -18,9 +18,9 @@ RAW_DOC = {
 async def pipeline_indices(opensearch_client, raw_docs):
     """Raw index seeded with raw_docs; augmented and indexed indices cleaned up after."""
     index_for_test = indexer(opensearch_client)
-    async with index_for_test("right-of-access-raw", initial_docs=raw_docs) as raw:
-        augmented = f"right-of-access-augmented-{raw.suffix}"
-        indexed = f"right-of-access-indexed-{raw.suffix}"
+    async with index_for_test("access-raw", initial_docs=raw_docs) as raw:
+        augmented = f"access-augmented-{raw.suffix}"
+        indexed = f"access-indexed-{raw.suffix}"
         try:
             yield raw, augmented, indexed
         finally:
@@ -31,12 +31,10 @@ async def pipeline_indices(opensearch_client, raw_docs):
 
 async def run_pipeline(raw_index):
     augmented_out = await invoke_lambda(
-        "right_of_access_augmenter",
+        "access_augmenter",
         {"ref": {"_id": RAW_DOC["id"], "_index": raw_index}},
     )
-    indexed_out = await invoke_lambda(
-        "right_of_access_indexer", {"ref": augmented_out["ref"]}
-    )
+    indexed_out = await invoke_lambda("access_indexer", {"ref": augmented_out["ref"]})
     return augmented_out, indexed_out
 
 

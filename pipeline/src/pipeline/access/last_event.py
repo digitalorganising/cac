@@ -7,7 +7,7 @@ from . import START_DATE
 
 
 async def latest_indexed_update(client: AsyncOpenSearch, index: str) -> datetime | None:
-    """Newest `filter.lastUpdated` in an indexed Right of Access index, if any."""
+    """Newest `filter.lastUpdated` in an indexed access index, if any."""
     try:
         response = await client.search(
             index=index,

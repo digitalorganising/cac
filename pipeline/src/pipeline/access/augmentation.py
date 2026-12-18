@@ -2,7 +2,7 @@ import re
 from datetime import datetime
 
 from ..types.decisions import DateOnly
-from .documents import RightOfAccessDocumentType
+from .documents import AccessDocumentType
 
 # A complete written date, e.g. "23 November 2026", "1st Feb 2026"
 _DATE = r"(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})"
@@ -42,9 +42,9 @@ def extract_received_date(content: str | None) -> str | None:
 
 
 def get_extracted_data(
-    document_type: RightOfAccessDocumentType, content: str | None
+    document_type: AccessDocumentType, content: str | None
 ) -> DateOnly | None:
     match document_type:
-        case RightOfAccessDocumentType.application_received:
+        case AccessDocumentType.application_received:
             date = extract_received_date(content)
             return DateOnly(decision_date=date) if date else None

@@ -1,17 +1,17 @@
-from pipeline.right_of_access.augmentation import (
+from pipeline.access.augmentation import (
     extract_received_date,
     get_extracted_data,
 )
-from pipeline.right_of_access.documents import RightOfAccessDocumentType
-from pipeline.right_of_access.types import (
-    RightOfAccessDecisionAugmentedDateOnly,
-    RightOfAccessDecisionRaw,
+from pipeline.access.documents import AccessDocumentType
+from pipeline.access.types import (
+    AccessDecisionAugmentedDateOnly,
+    AccessDecisionRaw,
     augmented_from_raw,
-    right_of_access_decision_augmented_mapping,
+    access_decision_augmented_mapping,
 )
 from pipeline.types.decisions import DateOnly
 
-RECEIVED = RightOfAccessDocumentType.application_received
+RECEIVED = AccessDocumentType.application_received
 
 
 def test_received_date_from_application_progress():
@@ -50,7 +50,7 @@ def test_get_extracted_data_application_received():
 
 
 def test_augment_without_date():
-    raw = RightOfAccessDecisionRaw(
+    raw = AccessDecisionRaw(
         id="FTA/01/2026:application_received",
         reference="FTA/01/2026",
         outcome_url="https://example.com/o",
@@ -64,8 +64,8 @@ def test_augment_without_date():
 
 
 def test_augmented_mapping_covers_model_fields():
-    assert set(right_of_access_decision_augmented_mapping) == set(
-        RightOfAccessDecisionAugmentedDateOnly.model_fields
+    assert set(access_decision_augmented_mapping) == set(
+        AccessDecisionAugmentedDateOnly.model_fields
     )
 
 

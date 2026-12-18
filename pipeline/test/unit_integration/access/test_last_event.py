@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
-from pipeline.right_of_access import START_DATE
-from pipeline.right_of_access.last_event import resolve_last_event
+from pipeline.access import START_DATE
+from pipeline.access.last_event import resolve_last_event
 
 LATEST = datetime(2026, 12, 17, 9, 0, tzinfo=timezone.utc)
 

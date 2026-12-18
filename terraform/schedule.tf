@@ -21,9 +21,9 @@ resource "aws_scheduler_schedule" "check_outcomes" {
   }
 }
 
-resource "aws_scheduler_schedule" "check_right_of_access" {
-  name        = "check-right-of-access"
-  description = "Triggers an execution of the Right of Access pipeline, checking for new Right of Access cases"
+resource "aws_scheduler_schedule" "check_access" {
+  name        = "check-access"
+  description = "Triggers an execution of the access pipeline, checking for new access cases"
 
   # Run between 7am and 7pm, Monday to Friday
   schedule_expression          = "cron(0 7-19 ? * MON-FRI *)"
@@ -36,7 +36,7 @@ resource "aws_scheduler_schedule" "check_right_of_access" {
   }
 
   target {
-    arn      = module.right_of_access_step_function.state_machine_arn
+    arn      = module.access_step_function.state_machine_arn
     role_arn = aws_iam_role.schedule_execution_role.arn
     input = jsonencode({
       "indexSuffix" = "1012"
@@ -70,7 +70,7 @@ data "aws_iam_policy_document" "schedule_state_machine_execution_policy" {
     actions = ["states:StartExecution"]
     resources = [
       module.pipeline_step_function.state_machine_arn,
-      module.right_of_access_step_function.state_machine_arn
+      module.access_step_function.state_machine_arn
     ]
   }
 }

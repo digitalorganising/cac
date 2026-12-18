@@ -4,16 +4,16 @@ from typing import Optional
 from pydantic import BaseModel, Field, HttpUrl, field_serializer
 
 from ..transforms.labelled_enum import LabelledEnum
-from .documents import RightOfAccessDocumentType
-from .types import RightOfAccessOutcome
+from .documents import AccessDocumentType
+from .types import AccessOutcome
 
 
-class RightOfAccessEventType(LabelledEnum):
+class AccessEventType(LabelledEnum):
     ApplicationReceived = "application_received", "Application received"
 
 
-class RightOfAccessEvent(BaseModel):
-    type: RightOfAccessEventType
+class AccessEvent(BaseModel):
+    type: AccessEventType
     date: date
     description: Optional[str] = None
     source_document_url: Optional[HttpUrl] = Field(
@@ -25,22 +25,20 @@ class RightOfAccessEvent(BaseModel):
         return date.isoformat()
 
     @field_serializer("type")
-    def serialize_event_type(self, type: RightOfAccessEventType, _info):
+    def serialize_event_type(self, type: AccessEventType, _info):
         return {"value": type.value, "label": type.label}
 
 
-def events_from_outcome(outcome: RightOfAccessOutcome) -> list[RightOfAccessEvent]:
+def events_from_outcome(outcome: AccessOutcome) -> list[AccessEvent]:
     events = []
-    received = outcome.extracted_data.get(
-        RightOfAccessDocumentType.application_received
-    )
+    received = outcome.extracted_data.get(AccessDocumentType.application_received)
     if received is not None:
         events.append(
-            RightOfAccessEvent(
-                type=RightOfAccessEventType.ApplicationReceived,
+            AccessEvent(
+                type=AccessEventType.ApplicationReceived,
                 date=date.fromisoformat(received.decision_date),
                 source_document_url=outcome.document_urls.get(
-                    RightOfAccessDocumentType.application_received
+                    AccessDocumentType.application_received
                 ),
             )
         )

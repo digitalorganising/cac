@@ -1,19 +1,17 @@
 import json
 from pathlib import Path
 
-from pipeline.right_of_access.transform import transform_for_index
-from pipeline.right_of_access.types import RightOfAccessOutcome
+from pipeline.access.transform import transform_for_index
+from pipeline.access.types import AccessOutcome
 
 MAPPING = json.loads(
-    (
-        Path(__file__).parents[3] / "index_mappings" / "right_of_access_indexed.json"
-    ).read_text()
+    (Path(__file__).parents[3] / "index_mappings" / "access_indexed.json").read_text()
 )
 URL = "https://www.gov.uk/government/publications/cac-outcome-unison-caremark-hull"
 
 
 def outcome(extracted_data):
-    return RightOfAccessOutcome.model_validate(
+    return AccessOutcome.model_validate(
         {
             "id": "FTA/01/2026",
             "last_updated": "2026-11-24T07:01:30+00:00",

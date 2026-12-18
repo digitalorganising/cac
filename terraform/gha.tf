@@ -76,9 +76,9 @@ data "aws_iam_policy_document" "lambda_update" {
       module.augmenter.function.arn,
       module.indexer.function.arn,
       module.company_disambiguator.function.arn,
-      module.right_of_access_scraper.function.arn,
-      module.right_of_access_augmenter.function.arn,
-      module.right_of_access_indexer.function.arn
+      module.access_scraper.function.arn,
+      module.access_augmenter.function.arn,
+      module.access_indexer.function.arn
     ]
   }
 }

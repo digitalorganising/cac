@@ -1,12 +1,12 @@
-from pipeline.right_of_access import index_name
-from pipeline.right_of_access.classifier import get_document_type, parse_reference
-from pipeline.right_of_access.documents import RightOfAccessDocumentType
+from pipeline.access import index_name
+from pipeline.access.classifier import get_document_type, parse_reference
+from pipeline.access.documents import AccessDocumentType
 
 
 def test_application_progress_is_application_received():
     assert (
         get_document_type("Application Progress")
-        is RightOfAccessDocumentType.application_received
+        is AccessDocumentType.application_received
     )
 
 
@@ -22,5 +22,5 @@ def test_parse_reference():
 
 
 def test_index_name():
-    assert index_name("right-of-access-raw", "1012") == "right-of-access-raw-1012"
-    assert index_name("right-of-access-raw", None) == "right-of-access-raw"
+    assert index_name("access-raw", "1012") == "access-raw-1012"
+    assert index_name("access-raw", None) == "access-raw"

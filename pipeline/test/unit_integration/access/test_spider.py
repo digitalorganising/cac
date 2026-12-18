@@ -2,20 +2,18 @@ import logging
 
 from scrapy.crawler import Crawler
 
-from pipeline.right_of_access.documents import RightOfAccessDocumentType
-from pipeline.right_of_access.spider import (
-    RightOfAccessOpensearchPipeline,
-    RightOfAccessSpider,
+from pipeline.access.documents import AccessDocumentType
+from pipeline.access.spider import (
+    AccessOpensearchPipeline,
+    AccessSpider,
 )
 
 CASE_URL = "https://www.gov.uk/government/publications/cac-outcome-equality-for-workers-union-country-style-foods"
 
 
-def make_spider(last_event: str) -> RightOfAccessSpider:
-    crawler = Crawler(
-        RightOfAccessSpider, {"RIGHT_OF_ACCESS": {"LAST_EVENT": last_event}}
-    )
-    return RightOfAccessSpider.from_crawler(crawler)
+def make_spider(last_event: str) -> AccessSpider:
+    crawler = Crawler(AccessSpider, {"ACCESS": {"LAST_EVENT": last_event}})
+    return AccessSpider.from_crawler(crawler)
 
 
 def slugs(requests):
@@ -71,7 +69,7 @@ def test_parse_case_yields_application_progress(govuk_page):
         "reference": "FTA/01/2026",
         "outcome_url": CASE_URL,
         "outcome_title": "Equality for Workers Union & Country Style Foods",
-        "document_type": RightOfAccessDocumentType.application_received,
+        "document_type": AccessDocumentType.application_received,
         "last_updated": last_updated,
     }
 
@@ -115,7 +113,7 @@ def test_parse_attachment_item(govuk_page):
         "reference": "FTA/01/2026",
         "outcome_url": CASE_URL,
         "outcome_title": "Equality for Workers Union & Country Style Foods",
-        "document_type": RightOfAccessDocumentType.application_received,
+        "document_type": AccessDocumentType.application_received,
         "last_updated": "2026-11-24T07:01:30.000+00:00",
     }
     items = list(spider.parse_attachment(response, **common))
@@ -123,12 +121,9 @@ def test_parse_attachment_item(govuk_page):
     item = items[0]
     assert "received on 23 November 2026" in item["document_content"]
     assert item["document_url"] == response.url
-    assert (
-        RightOfAccessOpensearchPipeline.id(None, item)
-        == "FTA/01/2026:application_received"
-    )
-    pipeline = RightOfAccessOpensearchPipeline(
-        cluster_host=None, auth=None, index="right-of-access-raw"
+    assert AccessOpensearchPipeline.id(None, item) == "FTA/01/2026:application_received"
+    pipeline = AccessOpensearchPipeline(
+        cluster_host=None, auth=None, index="access-raw"
     )
     doc = pipeline.doc(dict(item))
     assert doc["id"] == "FTA/01/2026:application_received"

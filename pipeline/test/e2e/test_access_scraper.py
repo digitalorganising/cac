@@ -1,7 +1,7 @@
 import re
 from datetime import datetime, timezone
 
-from pipeline.right_of_access.last_event import latest_indexed_update
+from pipeline.access.last_event import latest_indexed_update
 
 from . import invoke_lambda, indexer, random_string
 
@@ -11,12 +11,12 @@ FILTER_MAPPING = {
 
 
 async def test_latest_indexed_update_missing_index(opensearch_client):
-    index = f"right-of-access-indexed-{random_string()}"
+    index = f"access-indexed-{random_string()}"
     assert await latest_indexed_update(opensearch_client, index) is None
 
 
 async def test_latest_indexed_update_empty_index(opensearch_client):
-    index = f"right-of-access-indexed-{random_string()}"
+    index = f"access-indexed-{random_string()}"
     await opensearch_client.indices.create(
         index=index, body={"mappings": FILTER_MAPPING}
     )
@@ -27,7 +27,7 @@ async def test_latest_indexed_update_empty_index(opensearch_client):
 
 
 async def test_latest_indexed_update_max(opensearch_client):
-    index = f"right-of-access-indexed-{random_string()}"
+    index = f"access-indexed-{random_string()}"
     await opensearch_client.indices.create(
         index=index, body={"mappings": FILTER_MAPPING}
     )
@@ -44,11 +44,11 @@ async def test_latest_indexed_update_max(opensearch_client):
         await opensearch_client.indices.delete(index=index)
 
 
-async def test_right_of_access_scraper_normal(opensearch_client):
+async def test_access_scraper_normal(opensearch_client):
     index_for_test = indexer(opensearch_client)
-    async with index_for_test("right-of-access-raw") as raw:
+    async with index_for_test("access-raw") as raw:
         result = await invoke_lambda(
-            "right_of_access_scraper", {"limitItems": 1, "indexSuffix": raw.suffix}
+            "access_scraper", {"limitItems": 1, "indexSuffix": raw.suffix}
         )
         assert len(result) >= 1
         for ref in result:
@@ -73,11 +73,11 @@ test_docs = [
 ]
 
 
-async def test_right_of_access_scraper_redrive(opensearch_client):
+async def test_access_scraper_redrive(opensearch_client):
     index_for_test = indexer(opensearch_client)
-    async with index_for_test("right-of-access-raw", initial_docs=test_docs) as raw:
+    async with index_for_test("access-raw", initial_docs=test_docs) as raw:
         result = await invoke_lambda(
-            "right_of_access_scraper",
+            "access_scraper",
             {
                 "indexSuffix": raw.suffix,
                 "redrive": {"complete": True, "augment": False},

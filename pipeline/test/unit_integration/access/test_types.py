@@ -1,10 +1,10 @@
 import pytest
 from pydantic import ValidationError
 
-from pipeline.right_of_access.documents import RightOfAccessDocumentType
-from pipeline.right_of_access.types import (
-    RightOfAccessDecisionRaw,
-    right_of_access_decision_raw_mapping,
+from pipeline.access.documents import AccessDocumentType
+from pipeline.access.types import (
+    AccessDecisionRaw,
+    access_decision_raw_mapping,
 )
 
 RAW = {
@@ -20,20 +20,18 @@ RAW = {
 
 
 def test_raw_round_trip():
-    model = RightOfAccessDecisionRaw.model_validate(RAW)
-    assert model.document_type is RightOfAccessDocumentType.application_received
+    model = AccessDecisionRaw.model_validate(RAW)
+    assert model.document_type is AccessDocumentType.application_received
     dumped = model.model_dump(by_alias=True, mode="json")
-    assert RightOfAccessDecisionRaw.model_validate(dumped) == model
+    assert AccessDecisionRaw.model_validate(dumped) == model
 
 
 def test_raw_rejects_recognition_type():
     with pytest.raises(ValidationError):
-        RightOfAccessDecisionRaw.model_validate(
+        AccessDecisionRaw.model_validate(
             {**RAW, "document_type": "acceptance_decision"}
         )
 
 
 def test_mapping_covers_model_fields():
-    assert set(right_of_access_decision_raw_mapping) == set(
-        RightOfAccessDecisionRaw.model_fields
-    )
+    assert set(access_decision_raw_mapping) == set(AccessDecisionRaw.model_fields)

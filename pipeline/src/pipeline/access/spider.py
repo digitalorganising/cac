@@ -8,33 +8,33 @@ from ..services.opensearch_pipeline import OpensearchPipeline
 from ..spider import govuk
 from . import FIRST_YEAR
 from .classifier import REFERENCE_PATTERN, get_document_type, parse_reference
-from .types import RightOfAccessDecisionRaw
+from .types import AccessDecisionRaw
 
 SECTION_ID = "right-of-access"
 
 
-class RightOfAccessOpensearchPipeline(OpensearchPipeline):
+class AccessOpensearchPipeline(OpensearchPipeline):
     def id(self, item):
         return f"{item['reference']}:{item['document_type']}"
 
     def doc(self, item):
         data = {**ItemAdapter(item).asdict(), "id": self.id(item)}
-        model = RightOfAccessDecisionRaw.model_validate(data)
+        model = AccessDecisionRaw.model_validate(data)
         return model.model_dump(by_alias=True)
 
 
-class RightOfAccessSpider(scrapy.Spider):
-    """Scrapes the Right of Access sections of the yearly CAC outcome collections.
+class AccessSpider(scrapy.Spider):
+    """Scrapes the "Right of Access" sections of the yearly CAC outcome collections.
 
-    Settings: RIGHT_OF_ACCESS.LAST_EVENT (ISO datetime string) — only cases whose
+    Settings: ACCESS.LAST_EVENT (ISO datetime string) — only cases whose
     collection list date is on or after it are fetched.
     """
 
-    name = "right-of-access"
+    name = "access"
 
     @property
     def last_event(self) -> datetime:
-        return datetime.fromisoformat(self.settings["RIGHT_OF_ACCESS"]["LAST_EVENT"])
+        return datetime.fromisoformat(self.settings["ACCESS"]["LAST_EVENT"])
 
     def current_year(self) -> int:
         return datetime.now(gettz("Europe/London")).year
@@ -66,7 +66,7 @@ class RightOfAccessSpider(scrapy.Spider):
             document_type = get_document_type(title)
             if document_type is None:
                 self.logger.warning(
-                    f"Skipping unknown Right of Access document '{title}' at {response.url}"
+                    f"Skipping unknown access document '{title}' at {response.url}"
                 )
                 continue
             known.append((document_type, link))

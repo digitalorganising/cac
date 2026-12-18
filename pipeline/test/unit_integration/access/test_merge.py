@@ -1,7 +1,7 @@
 import copy
 
-from pipeline.right_of_access.documents import RightOfAccessDocumentType
-from pipeline.right_of_access.merge import merge_decisions
+from pipeline.access.documents import AccessDocumentType
+from pipeline.access.merge import merge_decisions
 
 DECISION = {
     "id": "FTA/01/2026:application_received",
@@ -15,7 +15,7 @@ DECISION = {
     "extracted_data": {"decision_date": "2026-11-23"},
 }
 
-RECEIVED = RightOfAccessDocumentType.application_received
+RECEIVED = AccessDocumentType.application_received
 
 
 def test_merge_single_decision():

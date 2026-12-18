@@ -1,5 +1,5 @@
 {
-  "Comment": "Right of Access pipeline: scrape, then per-ref augment and index",
+  "Comment": "Access pipeline: scrape, then per-ref augment and index",
   "StartAt": "Scraper",
   "States": {
     "Scraper": {

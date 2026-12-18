@@ -1,5 +1,5 @@
 from enum import StrEnum, auto
 
 
-class RightOfAccessDocumentType(StrEnum):
+class AccessDocumentType(StrEnum):
     application_received = auto()

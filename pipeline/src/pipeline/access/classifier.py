@@ -1,15 +1,15 @@
 import re
 
-from .documents import RightOfAccessDocumentType
+from .documents import AccessDocumentType
 
 REFERENCE_PATTERN = r"^Ref:\s*(FTA/\s?\d+/\d{4}).*"
 
 document_titles = {
-    "Application Progress": RightOfAccessDocumentType.application_received,
+    "Application Progress": AccessDocumentType.application_received,
 }
 
 
-def get_document_type(title: str) -> RightOfAccessDocumentType | None:
+def get_document_type(title: str) -> AccessDocumentType | None:
     return document_titles.get(title)
 
 

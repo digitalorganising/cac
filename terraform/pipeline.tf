@@ -163,13 +163,13 @@ resource "aws_iam_role_policy" "step_function_self_execution" {
   policy = data.aws_iam_policy_document.step_function_self_execution.json
 }
 
-# Right of Access: a separate, uncoupled pipeline built from the same image.
+# Access cases: a separate, uncoupled pipeline built from the same image.
 
-module "right_of_access_scraper" {
+module "access_scraper" {
   source        = "./modules/lambda"
-  name          = "pipeline-right-of-access-scraper"
+  name          = "pipeline-access-scraper"
   image_uri     = "${aws_ecr_repository.pipeline.repository_url}:latest"
-  image_command = ["lambdas.right_of_access_scraper.handler"]
+  image_command = ["lambdas.access_scraper.handler"]
   timeout       = 60 * 15
   memory_size   = 3008
   environment = {
@@ -179,11 +179,11 @@ module "right_of_access_scraper" {
   }
 }
 
-module "right_of_access_augmenter" {
+module "access_augmenter" {
   source        = "./modules/lambda"
-  name          = "pipeline-right-of-access-augmenter"
+  name          = "pipeline-access-augmenter"
   image_uri     = "${aws_ecr_repository.pipeline.repository_url}:latest"
-  image_command = ["lambdas.right_of_access_augmenter.handler"]
+  image_command = ["lambdas.access_augmenter.handler"]
   timeout       = 60 * 15
   memory_size   = 512
   environment = {
@@ -192,11 +192,11 @@ module "right_of_access_augmenter" {
   }
 }
 
-module "right_of_access_indexer" {
+module "access_indexer" {
   source        = "./modules/lambda"
-  name          = "pipeline-right-of-access-indexer"
+  name          = "pipeline-access-indexer"
   image_uri     = "${aws_ecr_repository.pipeline.repository_url}:latest"
-  image_command = ["lambdas.right_of_access_indexer.handler"]
+  image_command = ["lambdas.access_indexer.handler"]
   timeout       = 60 * 15
   memory_size   = 512
   environment = {
@@ -205,26 +205,26 @@ module "right_of_access_indexer" {
   }
 }
 
-module "right_of_access_step_function" {
+module "access_step_function" {
   source  = "terraform-aws-modules/step-functions/aws"
   version = "5.0.1"
 
-  name = "right-of-access-pipeline"
+  name = "access-pipeline"
   type = "STANDARD"
 
-  definition = templatefile("${path.module}/state-machine/right-of-access-pipeline.asl.json", {
-    scraper_lambda_arn   = module.right_of_access_scraper.function.arn
-    augmenter_lambda_arn = module.right_of_access_augmenter.function.arn
-    indexer_lambda_arn   = module.right_of_access_indexer.function.arn
+  definition = templatefile("${path.module}/state-machine/access-pipeline.asl.json", {
+    scraper_lambda_arn   = module.access_scraper.function.arn
+    augmenter_lambda_arn = module.access_augmenter.function.arn
+    indexer_lambda_arn   = module.access_indexer.function.arn
     map_run_label        = local.map_run_label
   })
 
   service_integrations = {
     lambda = {
       lambda = [
-        module.right_of_access_scraper.function.arn,
-        module.right_of_access_augmenter.function.arn,
-        module.right_of_access_indexer.function.arn
+        module.access_scraper.function.arn,
+        module.access_augmenter.function.arn,
+        module.access_indexer.function.arn
       ]
     }
   }
@@ -237,36 +237,36 @@ module "right_of_access_step_function" {
 }
 
 locals {
-  right_of_access_execution_arn = "arn:aws:states:${local.region}:${data.aws_caller_identity.current.account_id}:execution:${module.right_of_access_step_function.state_machine_name}"
+  access_execution_arn = "arn:aws:states:${local.region}:${data.aws_caller_identity.current.account_id}:execution:${module.access_step_function.state_machine_name}"
 }
 
 # The distributed Map starts, describes and redrives child executions of its own state machine.
-data "aws_iam_policy_document" "right_of_access_step_function_self_execution" {
+data "aws_iam_policy_document" "access_step_function_self_execution" {
   statement {
     effect = "Allow"
     actions = [
       "states:StartExecution"
     ]
-    resources = [module.right_of_access_step_function.state_machine_arn]
+    resources = [module.access_step_function.state_machine_arn]
   }
   statement {
     effect = "Allow"
     actions = [
       "states:DescribeExecution"
     ]
-    resources = ["${local.right_of_access_execution_arn}:*"]
+    resources = ["${local.access_execution_arn}:*"]
   }
   statement {
     effect = "Allow"
     actions = [
       "states:RedriveExecution"
     ]
-    resources = ["${local.right_of_access_execution_arn}/${local.map_run_label}:*"]
+    resources = ["${local.access_execution_arn}/${local.map_run_label}:*"]
   }
 }
 
-resource "aws_iam_role_policy" "right_of_access_step_function_self_execution" {
+resource "aws_iam_role_policy" "access_step_function_self_execution" {
   name   = "step-function-self-execution"
-  role   = module.right_of_access_step_function.role_name
-  policy = data.aws_iam_policy_document.right_of_access_step_function_self_execution.json
+  role   = module.access_step_function.role_name
+  policy = data.aws_iam_policy_document.access_step_function_self_execution.json
 }

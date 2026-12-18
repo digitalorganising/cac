@@ -1,7 +1,7 @@
 from pydantic import ValidationError
 
-from .documents import RightOfAccessDocumentType
-from .types import RightOfAccessOutcome
+from .documents import AccessDocumentType
+from .types import AccessOutcome
 
 
 async def fetch_decisions(client, *, index: str, reference: str) -> list[dict]:
@@ -9,7 +9,7 @@ async def fetch_decisions(client, *, index: str, reference: str) -> list[dict]:
     res = await client.search(
         index=index,
         body={
-            "size": len(RightOfAccessDocumentType) * 2,
+            "size": len(AccessDocumentType) * 2,
             "query": {"term": {"reference": reference}},
             "sort": [
                 {"last_updated": {"missing": "_first"}},
@@ -50,7 +50,7 @@ def _merge(accumulator: dict, decision: dict) -> dict:
     }
 
 
-def merge_decisions(decisions: list[dict]) -> RightOfAccessOutcome | None:
+def merge_decisions(decisions: list[dict]) -> AccessOutcome | None:
     """Fold a case's augmented decisions into one outcome; None if incomplete."""
     if not decisions:
         return None
@@ -58,10 +58,10 @@ def merge_decisions(decisions: list[dict]) -> RightOfAccessOutcome | None:
     for decision in decisions:
         merged = _merge(merged, decision)
     if merged.get("last_updated") is None:
-        print(f"Incomplete Right of Access case missing last_updated: {merged['id']}")
+        print(f"Incomplete access case missing last_updated: {merged['id']}")
         return None
     try:
-        return RightOfAccessOutcome.model_validate(merged)
+        return AccessOutcome.model_validate(merged)
     except ValidationError:
-        print(f"Right of Access case failed validation: {merged['id']}")
+        print(f"Access case failed validation: {merged['id']}")
         raise
