@@ -49,6 +49,12 @@ services:
       - COMPANIES_HOUSE_API_KEY=test
       - MOCK_LLM=true
 
+  right_of_access_scraper:
+    extends: scraper
+    command: "lambdas.right_of_access_scraper.handler"
+    ports: !override
+      - "9004:8080"
+
   fake_api:
     build:
       context: ./pipeline/test/fake_api

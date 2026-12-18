@@ -6,6 +6,7 @@ from scrapy import Request
 from .. import london_date
 from ..transforms.events_machine import unterminated_states, terminal_states
 from .cac_outcome_spider import CacOutcomeSpider
+from . import govuk
 
 
 class UpdatedOutcomesSpider(CacOutcomeSpider):
@@ -46,7 +47,7 @@ class UpdatedOutcomesSpider(CacOutcomeSpider):
                 response.raise_for_status()
                 data = response.json()
                 return london_date(data["outcomes"][0]["keyDates"]["lastEvent"])
-            except (httpx.HTTPStatusError, KeyError) as e:
+            except (httpx.HTTPStatusError, KeyError):
                 return self.start_date
 
     async def get_unterminated_outcomes(self):
@@ -61,7 +62,9 @@ class UpdatedOutcomesSpider(CacOutcomeSpider):
                         yield {
                             "reference": outcome["reference"],
                             "cacUrl": outcome["cacUrl"],
-                            "lastEvent": london_date(outcome["keyDates"]["lastEvent"]),
+                            "lastEvent": london_date(
+                                outcome["keyDates"]["lastEvent"]
+                            ),
                         }
                     if data.get("nextPage"):
                         async for outcome in get_outcomes(data["nextPage"]):
@@ -98,15 +101,10 @@ class UpdatedOutcomesSpider(CacOutcomeSpider):
         yield self.request_year_list(last_event.year, last_event)
 
     def updated_outcomes_from_list(self, response, last_event, this_year):
-        outcome_list_items = response.css(
-            "h3#trade-union-recognition + " "div + div > ul > li"
-        )
-        for outcome_list_item in outcome_list_items:
-            outcome_link = outcome_list_item.css("div a")
-            outcome_url = response.urljoin(outcome_link.attrib["href"])
-            outcome_last_updated = london_date(
-                outcome_list_item.css("ul time::attr(datetime)").get()
-            )
+        for outcome_url, list_date in govuk.list_items(
+            response, "trade-union-recognition"
+        ):
+            outcome_last_updated = london_date(list_date)
             if outcome_last_updated >= last_event:
                 yield Request(url=outcome_url)
 

@@ -1,15 +1,9 @@
-import re
-from urllib.parse import urlparse
-import os
 from abc import ABC, abstractmethod
 from itemadapter import ItemAdapter
 
 from ..types.documents import DocumentType
-import pymupdf
-import pymupdf4llm
 import scrapy
-from markdownify import markdownify
-from scrapy.exceptions import NotSupported
+from scrapy.http import TextResponse
 
 from ..transforms.document_classifier import (
     get_document_type,
@@ -18,6 +12,7 @@ from ..transforms.document_classifier import (
 from ..transforms import normalize_reference
 from ..services.opensearch_pipeline import OpensearchPipeline
 from ..types.decisions import DecisionRaw
+from . import govuk
 
 
 class CacOutcomeOpensearchPipeline(OpensearchPipeline):
@@ -38,33 +33,24 @@ class CacOutcomeOpensearchPipeline(OpensearchPipeline):
 
 
 class CacOutcomeSpider(scrapy.Spider, ABC):
-    outcome_url_prefix = "https://www.gov.uk/government/publications/cac-outcome"
-    list_url_prefix = "https://www.gov.uk/government/collections/cac-outcomes-"
+    outcome_url_prefix = govuk.OUTCOME_URL_PREFIX
+    list_url_prefix = govuk.COLLECTION_URL_PREFIX
 
     @abstractmethod
     async def start(self):
         pass
 
     def parse(self, response, **kwargs):
-        if response.url.startswith(self.outcome_url_prefix) and os.path.basename(
-            urlparse(response.url).path
-        ).startswith("cac-outcome"):
+        if govuk.is_outcome_page(response.url):
             yield from self.parse_outcome(response, **kwargs)
         else:
             yield from self.parse_document(response, **kwargs)
 
     def parse_outcome(self, response):
-        outcome_last_updated = (
-            response.css("meta[name='govuk:public-updated-at']::attr(content)")
-            .get()
-            .strip()
-        )
-        outcome_title = response.css("main#content h1::text").get().strip()
-        outcome_title = re.sub(
-            r"^CAC Outcomes?:\s*", "", outcome_title, flags=re.RegexFlag.IGNORECASE
-        )
-        reference = response.css("section#documents p::text").re_first(
-            r"^Ref:\s*(TUR\d+/\s?\d+[\/\(]\d+\)?).*"
+        outcome_last_updated = govuk.outcome_last_updated(response)
+        outcome_title = govuk.outcome_title(response)
+        reference = govuk.reference_match(
+            response, r"^Ref:\s*(TUR\d+/\s?\d+[\/\(]\d+\)?).*"
         )
         if not reference:
             self.logger.warning(
@@ -74,10 +60,8 @@ class CacOutcomeSpider(scrapy.Spider, ABC):
         else:
             reference = normalize_reference(reference)
 
-        decision_docs = response.css("section#documents > section")
-        for i, document in enumerate(decision_docs):
-            decision_link = document.css("h3 a")
-            document_title = decision_link.css("*::text").get().strip()
+        decision_links = govuk.attachment_links(response)
+        for i, (document_title, decision_link) in enumerate(decision_links):
             document_type = get_document_type(document_title)
             common_fields = {
                 "reference": reference,
@@ -88,7 +72,7 @@ class CacOutcomeSpider(scrapy.Spider, ABC):
 
             # Only put the last updated date on the last document
             # to prevent unnecessary updates
-            if i == len(decision_docs) - 1:
+            if i == len(decision_links) - 1:
                 common_fields["last_updated"] = outcome_last_updated
 
             if not should_get_content(document_type):
@@ -104,29 +88,17 @@ class CacOutcomeSpider(scrapy.Spider, ABC):
                 )
 
     def parse_document(self, response, **kwargs):
-        try:
-            content = self.html_content(response)
-            # Bit of a hack, oops :)
-            if kwargs["document_type"] == DocumentType.method_agreed:
-                published_date = response.css(
-                    "meta[name='govuk:first-published-at']::attr(content)"
-                ).get()
-                content = f"First published at: {published_date}"
-        except NotSupported:
-            if response.headers.get("Content-Type").decode() == "application/pdf":
-                content = self.pdf_content(response)
-            else:
-                content = ""
+        content = govuk.document_content(response)
+        # Bit of a hack, oops :)
+        if kwargs["document_type"] == DocumentType.method_agreed and isinstance(
+            response, TextResponse
+        ):
+            published_date = response.css(
+                "meta[name='govuk:first-published-at']::attr(content)"
+            ).get()
+            content = f"First published at: {published_date}"
         yield {
             **kwargs,
             "document_content": content.strip(),
             "document_url": response.url,
         }
-
-    def html_content(self, response):
-        content = response.css("main#content div#contents div.govspeak").get().strip()
-        return markdownify(content)
-
-    def pdf_content(self, response):
-        pdf = pymupdf.open(stream=response.body)
-        return pymupdf4llm.to_markdown(pdf)
