@@ -140,13 +140,35 @@ All pipeline indices use `"dynamic": "strict"`. **Adding a field without updatin
 | `disambiguated-companies` | Company disambiguator | `StoredResult` | `pipeline/index_mappings/disambiguated_companies.json` |
 | `application-withdrawals` | Manual / test data only | Same as augmented | Same as `decision_augmented_mapping` |
 | `outcomes-indexed[-suffix]` | Indexer | Built by `transform_for_index()` | `pipeline/index_mappings/outcomes_indexed.json` |
+| `right-of-access-raw[-suffix]` | Right of Access scraper | `RightOfAccessDecisionRaw` | `right_of_access_decision_raw_mapping` in `pipeline/src/pipeline/right_of_access/types.py` |
+| `right-of-access-augmented[-suffix]` | Right of Access augmenter | `RightOfAccessDecisionAugmented` | `right_of_access_decision_augmented_mapping` in same file |
+| `right-of-access-indexed[-suffix]` | Right of Access indexer | Built by `right_of_access/transform.py` `transform_for_index()` | `pipeline/index_mappings/right_of_access_indexed.json` |
 
-**Index suffix propagation:** `lambdas/__init__.py` `destination_index()` copies the suffix from `outcomes-*` source indices onto destination namespaces (`outcomes-augmented-1012`, `outcomes-indexed-1012`, etc.).
+**Index suffix propagation:** `lambdas/__init__.py` `destination_index()` copies the suffix from `outcomes-*` and `right-of-access-*` source indices onto destination namespaces (`outcomes-augmented-1012`, `right-of-access-indexed-1012`, etc.).
 
 **Document IDs:**
 - Per-decision: `{reference}:{document_type}` (e.g. `TUR1/0123/24:acceptance_decision`)
 - Per-outcome (indexed): `reference` string (e.g. `TUR1/0123/24`)
 - Disambiguated company: deterministic hash of request (`company_disambiguator/model.py` `request_to_doc_id`, keyed by `hash_version`)
+
+## Right of Access cases
+
+A separate case type from recognition outcomes, published from 2026 under the "Right of Access" heading of each yearly CAC outcomes collection. References look like `FTA/01/2026`. Not to be confused with `access_decision_or_dispute`, which is about access during a recognition ballot: all code uses the `right_of_access` / `right-of-access` / `RightOfAccess` namespace.
+
+It is a parallel, deliberately uncoupled pipeline. Recognition code never imports from `pipeline/src/pipeline/right_of_access/`. Both share only small helpers (`spider/govuk.py`, `get_parties`, `flatten_facets`, `extract_date`, `DateOnly`, `map_doc`, `lambdas/scraping.py`).
+
+```
+GOV.UK #right-of-access sections (2026+)
+    → right_of_access_scraper   → right-of-access-raw[-suffix]        (RightOfAccessDecisionRaw)
+    → right_of_access_augmenter → right-of-access-augmented[-suffix]  (received date: "received on …", no LLM yet)
+    → right_of_access_indexer   → right-of-access-indexed[-suffix]    (display / filter / facet, ID = reference)
+```
+
+- The only document type so far is `application_received` (attachment title "Application Progress"). Unknown attachment titles are logged and skipped.
+- The scraper fetches cases listed since the newest `filter.lastUpdated` in `right-of-access-indexed` (its last event), falling back to 2026-01-01. `forceLastEvent` overrides this. It does not call the webapp API.
+- There is no state machine and no company disambiguation. Events: `application_received` only (`right_of_access/events.py`).
+- Parties are copied into `full_text`, because the document text is boilerplate.
+- Not yet deployed or read by the webapp.
 
 ## Step Functions: Lambda payloads and handoffs
 
@@ -354,7 +376,7 @@ npm run build
 
 **Webapp TypeScript:** After editing `webapp/src/lib/queries/` (especially `dashboard.ts`), run `npm run build` from `webapp/` — do not rely on filtered `tsc` output (`| rg …`) or `|| echo OK`, which can miss errors. The `@opensearch-project/opensearch` SDK types for aggregation buckets (`StringTermsBucket`, `HistogramBucket`, etc.) do not include nested sub-aggregations. When parsing nested aggs, extend the bucket type explicitly (see `StringTermsBucketWithStates` in `dashboard.ts`), matching the sub-agg name in your query (`states`, `byDecision`, etc.). Use `stringTermsBuckets()` to normalise `buckets`, which the SDK types as an array or keyed record.
 
-E2E tests invoke the four pipeline Lambdas over HTTP (scraper 9000, augmenter 9001, indexer 9002, company_disambiguator 9003) plus OpenSearch (9200) and a fake GOV.UK/Companies House API (`pipeline/test/e2e/__init__.py`, `docker-compose.yml`). **`docker compose build` and `docker compose up -d` are required before each e2e run** — do not assume containers from a previous session are still valid.
+E2E tests invoke the pipeline Lambdas over HTTP (scraper 9000, augmenter 9001, indexer 9002, company_disambiguator 9003, right_of_access_scraper 9004, right_of_access_augmenter 9005, right_of_access_indexer 9006) plus OpenSearch (9200) and a fake GOV.UK/Companies House API (`pipeline/test/e2e/__init__.py`, `docker-compose.yml`). **`docker compose build` and `docker compose up -d` are required before each e2e run** — do not assume containers from a previous session are still valid.
 
 Set `MOCK_LLM=1` on augmenter to use `mock_augmentation.py` instead of live Gemini calls (the compose file sets `MOCK_LLM=true` on augmenter and company_disambiguator already).
 

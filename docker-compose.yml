@@ -55,6 +55,18 @@ services:
     ports: !override
       - "9004:8080"
 
+  right_of_access_augmenter:
+    extends: scraper
+    command: "lambdas.right_of_access_augmenter.handler"
+    ports: !override
+      - "9005:8080"
+
+  right_of_access_indexer:
+    extends: scraper
+    command: "lambdas.right_of_access_indexer.handler"
+    ports: !override
+      - "9006:8080"
+
   fake_api:
     build:
       context: ./pipeline/test/fake_api

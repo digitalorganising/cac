@@ -10,7 +10,10 @@ from pipeline.services.opensearch_utils import (
     get_mapping_from_path,
 )
 from pipeline.types.decisions import decision_raw_mapping, decision_augmented_mapping
-from pipeline.right_of_access.types import right_of_access_decision_raw_mapping
+from pipeline.right_of_access.types import (
+    right_of_access_decision_augmented_mapping,
+    right_of_access_decision_raw_mapping,
+)
 
 
 lambda_ports = {
@@ -19,6 +22,8 @@ lambda_ports = {
     "indexer": 9002,
     "company_disambiguator": 9003,
     "right_of_access_scraper": 9004,
+    "right_of_access_augmenter": 9005,
+    "right_of_access_indexer": 9006,
 }
 
 
@@ -35,7 +40,7 @@ async def invoke_lambda(lambda_name, event):
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.post(url, json=event)
         json = response.json()
-        if "errorMessage" in json:
+        if isinstance(json, dict) and "errorMessage" in json:
             raise Exception(json)
         return json
 
@@ -55,6 +60,13 @@ async def load_docs(opensearch_client, index_name, docs=[]):
             "dynamic": "strict",
             "properties": right_of_access_decision_raw_mapping,
         }
+    elif index_name.startswith("right-of-access-augmented"):
+        mapping = {
+            "dynamic": "strict",
+            "properties": right_of_access_decision_augmented_mapping,
+        }
+    elif index_name.startswith("right-of-access-indexed"):
+        mapping = get_mapping_from_path("./index_mappings/right_of_access_indexed.json")
     elif index_name.startswith("disambiguated-companies"):
         mapping = get_mapping_from_path("./index_mappings/disambiguated_companies.json")
     else:

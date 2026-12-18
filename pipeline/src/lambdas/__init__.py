@@ -1,6 +1,7 @@
 import asyncio
 import concurrent.futures
 import os
+import re
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -49,13 +50,15 @@ def lambda_friendly_run_async(awaitable):
         return loop.run_until_complete(awaitable)
 
 
-def get_index_suffix(index_name):
-    if not index_name.startswith("outcomes"):
-        return None
+PIPELINE_INDEX_PATTERN = re.compile(
+    r"^(?:outcomes|right-of-access)-(?:raw|augmented|indexed)(?:-(?P<suffix>.+))?$"
+)
 
-    # Split by '-' and get the last part
-    parts = index_name.split("-")
-    return parts[-1] if len(parts) > 1 else None
+
+def get_index_suffix(index_name):
+    """Suffix of a pipeline index name (e.g. '1012' in 'outcomes-raw-1012'), if any."""
+    match = PIPELINE_INDEX_PATTERN.match(index_name)
+    return match.group("suffix") if match else None
 
 
 class DocumentRef(BaseModel):
