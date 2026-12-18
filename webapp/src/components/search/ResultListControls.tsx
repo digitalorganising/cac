@@ -10,17 +10,53 @@ import {
 import { useAppQueryState } from "@/lib/app-query-state";
 import { SortOrder } from "@/lib/search-params";
 import { SortKey } from "@/lib/search-params";
-import OutcomePagination from "./OutcomePagination";
+
+export type SortOption = { value: `${SortKey}-${SortOrder}`; label: string };
+
+export const outcomeSortOptions: SortOption[] = [
+  { value: "relevance-desc", label: "Relevance" },
+  {
+    value: "bargainingUnitSize-desc",
+    label: "Bargaining unit size (largest to smallest)",
+  },
+  {
+    value: "bargainingUnitSize-asc",
+    label: "Bargaining unit size (smallest to largest)",
+  },
+  { value: "lastEvent-desc", label: "Last updated (newest to oldest)" },
+  { value: "lastEvent-asc", label: "Last updated (oldest to newest)" },
+  {
+    value: "applicationDate-desc",
+    label: "Application date (newest to oldest)",
+  },
+  {
+    value: "applicationDate-asc",
+    label: "Application date (oldest to newest)",
+  },
+  {
+    value: "concludedDate-desc",
+    label: "Date of conclusion (newest to oldest)",
+  },
+  {
+    value: "concludedDate-asc",
+    label: "Date of conclusion (oldest to newest)",
+  },
+];
 
 type Props = {
   nResults: number;
   hasQuery?: boolean;
+  sortOptions?: SortOption[];
+  /** What the results are ordered by when there is no query and no sort chosen. */
+  defaultSortLabel?: string;
   children?: React.ReactNode;
 };
 
 export default function ResultListControls({
   nResults,
   hasQuery,
+  sortOptions = outcomeSortOptions,
+  defaultSortLabel = "Last updated (newest to oldest)",
   children,
 }: Props) {
   const [sort, setSort] = useAppQueryState("sort");
@@ -44,40 +80,15 @@ export default function ResultListControls({
       >
         <SelectTrigger className="w-[180px]" aria-label="Sort results">
           <SelectValue
-            placeholder={
-              hasQuery ? "Relevance" : "Last updated (newest to oldest)"
-            }
+            placeholder={hasQuery ? "Relevance" : defaultSortLabel}
           />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="relevance-desc">Relevance</SelectItem>
-          <SelectItem value="bargainingUnitSize-desc">
-            Bargaining unit size (largest to smallest)
-          </SelectItem>
-          <SelectItem value="bargainingUnitSize-asc">
-            Bargaining unit size (smallest to largest)
-          </SelectItem>
-
-          <SelectItem value="lastEvent-desc">
-            Last updated (newest to oldest)
-          </SelectItem>
-          <SelectItem value="lastEvent-asc">
-            Last updated (oldest to newest)
-          </SelectItem>
-
-          <SelectItem value="applicationDate-desc">
-            Application date (newest to oldest)
-          </SelectItem>
-          <SelectItem value="applicationDate-asc">
-            Application date (oldest to newest)
-          </SelectItem>
-
-          <SelectItem value="concludedDate-desc">
-            Date of conclusion (newest to oldest)
-          </SelectItem>
-          <SelectItem value="concludedDate-asc">
-            Date of conclusion (oldest to newest)
-          </SelectItem>
+          {sortOptions.map(({ value, label }) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
 

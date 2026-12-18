@@ -2,7 +2,6 @@ import { cacheLife } from "next/cache";
 import "server-only";
 import { SortKey } from "../search-params";
 import { Outcome } from "../types";
-import { getClient } from "./client";
 import {
   FilterOptions,
   PaginationOptions,
@@ -11,6 +10,7 @@ import {
   getFilters,
   getQuery,
   outcomesIndex,
+  searchCases,
 } from "./common";
 
 export type GetOutcomesOptions = PaginationOptions &
@@ -27,42 +27,18 @@ export const getOutcomes = async (
   "use cache";
   cacheLife("hours");
 
-  const client = await getClient();
-  const body = {
-    from,
-    size,
-    track_total_hits: true,
-    query: {
-      bool: {
-        should: getQuery(queryOptions),
-        filter: getFilters(queryOptions),
-      },
+  return searchCases<Outcome>(
+    {
+      index: outcomesIndex,
+      from,
+      size,
+      should: getQuery(queryOptions),
+      filter: getFilters(queryOptions),
+      sort: getSort(sortKey, sortOrder),
+      label: "outcomes",
     },
-    sort: getSort(sortKey, sortOrder),
-    _source: ["display"],
-  };
-
-  if (debug) {
-    console.log("Request body (outcomes):");
-    console.dir(body, { depth: null });
-  }
-
-  const response = await client.search({ index: outcomesIndex, body });
-
-  if (debug) {
-    console.log("Response body (outcomes):");
-    console.dir(response.body);
-  }
-
-  const totalHits =
-    typeof response.body.hits.total === "number"
-      ? response.body.hits.total
-      : (response.body.hits.total?.value ?? 0);
-
-  return {
-    size: totalHits,
-    docs: response.body.hits.hits.map((hit: any) => hit._source.display),
-  };
+    debug,
+  );
 };
 
 const getSort = (sortKey?: SortKey, sortOrder?: "asc" | "desc") => {

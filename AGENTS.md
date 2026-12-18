@@ -44,11 +44,12 @@ Server-side code uses `@opensearch-project/opensearch` (`webapp/src/lib/queries/
 | `OPENSEARCH_ENDPOINT` | Cluster URL (same Bonsai host as the pipeline) |
 | `OPENSEARCH_CREDENTIALS_SECRET` | AWS Secrets Manager ARN; JSON `{username, password}` |
 | `OUTCOMES_INDEX` | Index to query (e.g. `outcomes-indexed` or `outcomes-indexed-1012`) |
+| `ACCESS_INDEX` | Access-case index for `/access` (e.g. `access-indexed-1012`) |
 | `AWS_REGION` / `AWS_ROLE_ARN` | Vercel OIDC → IAM role for Secrets Manager access |
 
 Terraform sets these on the Vercel project (`terraform/vercel.tf`). Queries run only in **server components** and route handlers (`import "server-only"`), with results cached via Next.js `"use cache: remote"` + `cacheLife("hours")`.
 
-The webapp reads **one index only**: `OUTCOMES_INDEX`. It never touches `outcomes-raw`, `outcomes-augmented`, or `disambiguated-companies`. Those are pipeline-internal; the indexer’s job is to denormalise everything the UI needs into `outcomes-indexed`.
+The webapp reads **only the indexed indices**: `OUTCOMES_INDEX` for recognition outcomes and `ACCESS_INDEX` for `/access`. It never touches the raw or augmented indices, or `disambiguated-companies`. Those are pipeline-internal; each indexer’s job is to denormalise everything the UI needs into its `*-indexed` index.
 
 ### What each stored document contains
 
@@ -76,7 +77,7 @@ TypeScript contract: `webapp/src/lib/types.ts` `Outcome`. This must match `trans
 - **Derived dates:** `keyDates` (applicationReceived, outcomeConcluded, methodAgreed)
 - **Derived durations:** `durations.overall` / `durations.acceptance` (seconds + `eq` | `gte` relation)
 
-`OutcomeCard` (`webapp/src/components/outcome-card/`) is the main consumer. With `?debug=1`, it shows the raw `display` JSON.
+`OutcomeCard` (`webapp/src/components/outcome-card/`) is the main consumer. It is built on the shared `CaseCard` shell (`webapp/src/components/case-card/`: header, timeline, details slot, debug view), which `AccessCard` also uses. With `?debug=1`, it shows the raw `display` JSON.
 
 ### How the webapp queries OpenSearch
 
@@ -126,6 +127,7 @@ Fields the scraper depends on from each `outcome` in that response: `reference`,
 | Route | Data source |
 |-------|-------------|
 | `/` (search) | `getOutcomes` + `getFacets` via parallel routes (`@faceting`) |
+| `/access` | `getAccessCases` + `getAccessFacets` (`lib/queries/access.ts`) on `ACCESS_INDEX` |
 | `/dashboard` | `dashboard.ts` aggregation helpers |
 | `/docs/*` | Static MDX; no OpenSearch |
 
@@ -140,37 +142,37 @@ All pipeline indices use `"dynamic": "strict"`. **Adding a field without updatin
 | `disambiguated-companies` | Company disambiguator | `StoredResult` | `pipeline/index_mappings/disambiguated_companies.json` |
 | `application-withdrawals` | Manual / test data only | Same as augmented | Same as `decision_augmented_mapping` |
 | `outcomes-indexed[-suffix]` | Indexer | Built by `transform_for_index()` | `pipeline/index_mappings/outcomes_indexed.json` |
-| `right-of-access-raw[-suffix]` | Right of Access scraper | `RightOfAccessDecisionRaw` | `right_of_access_decision_raw_mapping` in `pipeline/src/pipeline/right_of_access/types.py` |
-| `right-of-access-augmented[-suffix]` | Right of Access augmenter | `RightOfAccessDecisionAugmented` | `right_of_access_decision_augmented_mapping` in same file |
-| `right-of-access-indexed[-suffix]` | Right of Access indexer | Built by `right_of_access/transform.py` `transform_for_index()` | `pipeline/index_mappings/right_of_access_indexed.json` |
+| `access-raw[-suffix]` | Access scraper | `AccessDecisionRaw` | `access_decision_raw_mapping` in `pipeline/src/pipeline/access/types.py` |
+| `access-augmented[-suffix]` | Access augmenter | `AccessDecisionAugmented` | `access_decision_augmented_mapping` in same file |
+| `access-indexed[-suffix]` | Access indexer | Built by `access/transform.py` `transform_for_index()` | `pipeline/index_mappings/access_indexed.json` |
 
-**Index suffix propagation:** `lambdas/__init__.py` `destination_index()` copies the suffix from `outcomes-*` and `right-of-access-*` source indices onto destination namespaces (`outcomes-augmented-1012`, `right-of-access-indexed-1012`, etc.).
+**Index suffix propagation:** `lambdas/__init__.py` `destination_index()` copies the suffix from `outcomes-*` and `access-*` source indices onto destination namespaces (`outcomes-augmented-1012`, `access-indexed-1012`, etc.).
 
 **Document IDs:**
 - Per-decision: `{reference}:{document_type}` (e.g. `TUR1/0123/24:acceptance_decision`)
 - Per-outcome (indexed): `reference` string (e.g. `TUR1/0123/24`)
 - Disambiguated company: deterministic hash of request (`company_disambiguator/model.py` `request_to_doc_id`, keyed by `hash_version`)
 
-## Right of Access cases
+## Access cases
 
-A separate case type from recognition outcomes, published from 2026 under the "Right of Access" heading of each yearly CAC outcomes collection. References look like `FTA/01/2026`. Not to be confused with `access_decision_or_dispute`, which is about access during a recognition ballot: all code uses the `right_of_access` / `right-of-access` / `RightOfAccess` namespace.
+A separate case type from recognition outcomes, published from 2026 under the "Right of Access" heading of each yearly CAC outcomes collection. References look like `FTA/01/2026`. Not to be confused with `access_decision_or_dispute`, which is about access during a recognition ballot: all code calls these cases `access` (`access-*` indices, `pipeline/src/pipeline/access/`, `Access*` types).
 
-It is a parallel, deliberately uncoupled pipeline. Recognition code never imports from `pipeline/src/pipeline/right_of_access/`. Both share only small helpers (`spider/govuk.py`, `get_parties`, `flatten_facets`, `extract_date`, `DateOnly`, `map_doc`, `lambdas/scraping.py`).
+It is a parallel, deliberately uncoupled pipeline. Recognition code never imports from `pipeline/src/pipeline/access/`. Both share only small helpers (`spider/govuk.py`, `get_parties`, `flatten_facets`, `extract_date`, `DateOnly`, `map_doc`, `lambdas/scraping.py`).
 
 ```
 GOV.UK #right-of-access sections (2026+)
-    → right_of_access_scraper   → right-of-access-raw[-suffix]        (RightOfAccessDecisionRaw)
-    → right_of_access_augmenter → right-of-access-augmented[-suffix]  (received date: "received on …", no LLM yet)
-    → right_of_access_indexer   → right-of-access-indexed[-suffix]    (display / filter / facet, ID = reference)
+    → access_scraper   → access-raw[-suffix]        (AccessDecisionRaw)
+    → access_augmenter → access-augmented[-suffix]  (received date: "received on …", no LLM yet)
+    → access_indexer   → access-indexed[-suffix]    (display / filter / facet, ID = reference)
 ```
 
 - The only document type so far is `application_received` (attachment title "Application Progress"). Unknown attachment titles are logged and skipped.
-- The scraper fetches cases listed since the newest `filter.lastUpdated` in `right-of-access-indexed` (its last event), falling back to 2026-01-01. `forceLastEvent` overrides this. It does not call the webapp API.
-- There is no state machine and no company disambiguation. Events: `application_received` only (`right_of_access/events.py`).
+- The scraper fetches cases listed since the newest `filter.lastUpdated` in `access-indexed` (its last event), falling back to 2026-01-01. `forceLastEvent` overrides this. It does not call the webapp API.
+- There is no state machine and no company disambiguation. Events: `application_received` only (`access/events.py`).
 - Parties are copied into `full_text`, because the document text is boilerplate.
-- Orchestrated by its own Step Function, `right-of-access-pipeline` (`terraform/state-machine/right-of-access-pipeline.asl.json`): Scraper → distributed Map → Augmenter → Indexer, with no disambiguation branch. It runs on its own schedule (`check-right-of-access`), with the same cron and `{"indexSuffix": "1012"}` as recognition. Failures alert through the same SNS topic.
-- The Lambdas are `pipeline-right-of-access-{scraper,augmenter,indexer}` (`terraform/pipeline.tf`), built from the same image. CI updates them alongside the others (`.github/workflows/pipeline.yml`, `gha.tf`).
-- Vercel has `RIGHT_OF_ACCESS_INDEX` (`right-of-access-indexed-1012`), but the webapp does not read it yet.
+- Orchestrated by its own Step Function, `access-pipeline` (`terraform/state-machine/access-pipeline.asl.json`): Scraper → distributed Map → Augmenter → Indexer, with no disambiguation branch. It runs on its own schedule (`check-access`), with the same cron and `{"indexSuffix": "1012"}` as recognition. Failures alert through the same SNS topic.
+- The Lambdas are `pipeline-access-{scraper,augmenter,indexer}` (`terraform/pipeline.tf`), built from the same image. CI updates them alongside the others (`.github/workflows/pipeline.yml`, `gha.tf`).
+- The webapp lists cases at `/access` (`webapp/src/app/access/page.tsx`), reading `ACCESS_INDEX` (`access-indexed-1012` on Vercel). It must match `display` from `access/transform.py`: TypeScript `AccessCase` in `webapp/src/lib/types.ts`. Its search params (`accessSearchParamsParser` in `search-params.ts`) are built from the same parser definitions as recognition: query, page, sort (relevance or application date), `parties.unions`, `parties.employer`, reference and debug. Query, filter and sort helpers are shared through `lib/queries/common.ts` (`searchCases`, `getFilters`, `getQuery`). The root layout's `SearchHeader` keeps searches on the current section.
 
 ## Step Functions: Lambda payloads and handoffs
 
@@ -378,7 +380,7 @@ npm run build
 
 **Webapp TypeScript:** After editing `webapp/src/lib/queries/` (especially `dashboard.ts`), run `npm run build` from `webapp/` — do not rely on filtered `tsc` output (`| rg …`) or `|| echo OK`, which can miss errors. The `@opensearch-project/opensearch` SDK types for aggregation buckets (`StringTermsBucket`, `HistogramBucket`, etc.) do not include nested sub-aggregations. When parsing nested aggs, extend the bucket type explicitly (see `StringTermsBucketWithStates` in `dashboard.ts`), matching the sub-agg name in your query (`states`, `byDecision`, etc.). Use `stringTermsBuckets()` to normalise `buckets`, which the SDK types as an array or keyed record.
 
-E2E tests invoke the pipeline Lambdas over HTTP (scraper 9000, augmenter 9001, indexer 9002, company_disambiguator 9003, right_of_access_scraper 9004, right_of_access_augmenter 9005, right_of_access_indexer 9006) plus OpenSearch (9200) and a fake GOV.UK/Companies House API (`pipeline/test/e2e/__init__.py`, `docker-compose.yml`). **`docker compose build` and `docker compose up -d` are required before each e2e run** — do not assume containers from a previous session are still valid.
+E2E tests invoke the pipeline Lambdas over HTTP (scraper 9000, augmenter 9001, indexer 9002, company_disambiguator 9003, access_scraper 9004, access_augmenter 9005, access_indexer 9006) plus OpenSearch (9200) and a fake GOV.UK/Companies House API (`pipeline/test/e2e/__init__.py`, `docker-compose.yml`). **`docker compose build` and `docker compose up -d` are required before each e2e run** — do not assume containers from a previous session are still valid.
 
 Set `MOCK_LLM=1` on augmenter to use `mock_augmentation.py` instead of live Gemini calls (the compose file sets `MOCK_LLM=true` on augmenter and company_disambiguator already).
 
@@ -387,7 +389,7 @@ Set `MOCK_LLM=1` on augmenter to use `mock_augmentation.py` instead of live Gemi
 | Concern | File |
 |---------|------|
 | Lambda shared I/O (`DocumentRef`, `map_doc`) | `pipeline/src/lambdas/__init__.py` |
-| Step Function definition | `terraform/state-machine/pipeline.asl.json` (Right of Access: `right-of-access-pipeline.asl.json`) |
+| Step Function definition | `terraform/state-machine/pipeline.asl.json` (access: `access-pipeline.asl.json`) |
 | Merge decisions → outcome | `pipeline/src/pipeline/decisions_to_outcomes.py` |
 | Build indexed document | `pipeline/src/pipeline/transforms/__init__.py` `transform_for_index` |
 | Scraper item shape | `pipeline/src/pipeline/spider/cac_outcome_spider.py` |

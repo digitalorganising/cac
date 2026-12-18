@@ -33,7 +33,7 @@ def test_attachment_links(govuk_page):
     assert links[0][1].attrib["href"].endswith("/application-progress")
 
 
-def test_list_items_right_of_access(govuk_page):
+def test_list_items_access(govuk_page):
     items = list_items(govuk_page("cac-outcomes-2026.html"), "right-of-access")
     assert len(items) == 21
     assert items[0][0].endswith(

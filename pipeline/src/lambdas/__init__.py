@@ -51,7 +51,7 @@ def lambda_friendly_run_async(awaitable):
 
 
 PIPELINE_INDEX_PATTERN = re.compile(
-    r"^(?:outcomes|right-of-access)-(?:raw|augmented|indexed)(?:-(?P<suffix>.+))?$"
+    r"^(?:outcomes|access)-(?:raw|augmented|indexed)(?:-(?P<suffix>.+))?$"
 )
 
 

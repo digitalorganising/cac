@@ -17,8 +17,8 @@ from lambdas import destination_index, get_index_suffix  # noqa: E402
         ("outcomes-raw-1012", "1012"),
         ("outcomes-augmented-abc", "abc"),
         ("outcomes-raw", None),
-        ("right-of-access-raw-1012", "1012"),
-        ("right-of-access-indexed", None),
+        ("access-raw-1012", "1012"),
+        ("access-indexed", None),
         ("application-withdrawals", None),
         ("disambiguated-companies", None),
     ],
@@ -27,20 +27,20 @@ def test_get_index_suffix_cases(index_name, suffix):
     assert get_index_suffix(index_name) == suffix
 
 
-def test_destination_index_right_of_access():
+def test_destination_index_access():
     assert (
         destination_index(
-            source_index="right-of-access-raw-1012",
-            dest_namespace="right-of-access-augmented",
+            source_index="access-raw-1012",
+            dest_namespace="access-augmented",
         )
-        == "right-of-access-augmented-1012"
+        == "access-augmented-1012"
     )
     assert (
         destination_index(
-            source_index="right-of-access-raw",
-            dest_namespace="right-of-access-augmented",
+            source_index="access-raw",
+            dest_namespace="access-augmented",
         )
-        == "right-of-access-augmented"
+        == "access-augmented"
     )
 
 

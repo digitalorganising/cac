@@ -8,23 +8,18 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import {
-  appSearchParamsCache,
-  appSearchParamsSerializer,
-} from "@/lib/search-params";
 
 export default function OutcomePagination({
   totalPages,
   page = 1,
+  pageUrl,
   ...props
 }: {
   totalPages: number;
   page?: number;
+  /** The URL of page `n` of the current search. */
+  pageUrl: (n: number) => string;
 } & React.ComponentProps<typeof Pagination>) {
-  const params = appSearchParamsCache.all();
-  const pageUrl = (n: number): string => {
-    return appSearchParamsSerializer({ ...params, page: n }) || "/";
-  };
   const pageNumbers = () => {
     if (totalPages <= 1) {
       return [1];

@@ -7,7 +7,7 @@ from pipeline.types.documents import DocumentType
 RECOGNITION_CASE_URL = "https://www.gov.uk/government/publications/cac-outcome-unite-the-union-natures-grub-limited"
 
 
-def test_recognition_list_ignores_right_of_access(govuk_page):
+def test_recognition_list_ignores_access(govuk_page):
     spider = UpdatedOutcomesSpider()
     response = govuk_page("cac-outcomes-2026.html")
     results = list(

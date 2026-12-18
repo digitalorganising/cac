@@ -30,13 +30,14 @@ export type MultiSelectFacet = (typeof multiSelectFacetNames)[number];
 export const histogramFacetNames = ["bargainingUnit.size"] as const;
 export type HistogramFacet = (typeof histogramFacetNames)[number];
 
-type Bucket = { value: string | number; label?: string; count: number };
+export type Bucket = { value: string | number; label?: string; count: number };
 
 export const normalizeBuckets = (
   aggregations: Record<string, OpenSearchTypes.Common_Aggregations.Aggregate>,
+  names: readonly string[] = [...multiSelectFacetNames, ...histogramFacetNames],
 ): Record<string, Bucket[]> =>
   Object.fromEntries(
-    [...multiSelectFacetNames, ...histogramFacetNames].flatMap((name) => {
+    names.flatMap((name) => {
       const agg = aggregations?.[facetPrefix + name];
       if (!agg || !("filtered" in agg)) {
         return [];
@@ -118,7 +119,7 @@ export const getFacets = async (
   };
 };
 
-const facetPrefix = "facet.";
+export const facetPrefix = "facet.";
 
 const nonMatchingFilters = (
   filters: OpenSearchTypes.Common_QueryDsl.QueryContainer[],
@@ -135,7 +136,7 @@ const nonMatchingFilters = (
   };
 };
 
-const facetAgg = (
+export const facetAgg = (
   name: string,
   filters: OpenSearchTypes.Common_QueryDsl.QueryContainer[],
 ) => ({

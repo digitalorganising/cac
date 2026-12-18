@@ -12,19 +12,21 @@ import ResetButton from "./ResetButton";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
-function SearchInput() {
+type Wording = { placeholder: string; submitLabel: string };
+
+function SearchInput({ placeholder }: Pick<Wording, "placeholder">) {
   const params = useSearchParams();
 
   return (
     <Input
-      placeholder="Search outcomes..."
+      placeholder={placeholder}
       name="query"
       defaultValue={params.get("query") ?? ""}
     />
   );
 }
 
-function SubmitButton() {
+function SubmitButton({ submitLabel }: Pick<Wording, "submitLabel">) {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" className="cursor-pointer" disabled={pending}>
@@ -33,17 +35,17 @@ function SubmitButton() {
       ) : (
         <MagnifyingGlassIcon />
       )}
-      Search outcomes
+      {submitLabel}
     </Button>
   );
 }
 
-export default function SearchInputs() {
+export default function SearchInputs({ placeholder, submitLabel }: Wording) {
   return (
     <Suspense
       fallback={
         <>
-          <Input placeholder="Search outcomes..." name="query" />
+          <Input placeholder={placeholder} name="query" />
           <Button
             type="reset"
             variant="secondary"
@@ -54,19 +56,19 @@ export default function SearchInputs() {
           </Button>
           <Button type="submit" className="cursor-pointer">
             <MagnifyingGlassIcon />
-            Search outcomes
+            {submitLabel}
           </Button>
         </>
       }
     >
       <div className="relative w-full flex xs:space-x-2">
-        <SearchInput />
+        <SearchInput placeholder={placeholder} />
         <ResetButton
           forInput="query"
           className="absolute xs:static right-1 top-1/2 -translate-y-1/2 xs:translate-none max-xs:bg-white max-xs:bg-opacity-80 max-xs:size-7 max-xs:hover:bg-white"
         />
       </div>
-      <SubmitButton />
+      <SubmitButton submitLabel={submitLabel} />
     </Suspense>
   );
 }

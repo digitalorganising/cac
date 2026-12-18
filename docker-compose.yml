@@ -49,21 +49,21 @@ services:
       - COMPANIES_HOUSE_API_KEY=test
       - MOCK_LLM=true
 
-  right_of_access_scraper:
+  access_scraper:
     extends: scraper
-    command: "lambdas.right_of_access_scraper.handler"
+    command: "lambdas.access_scraper.handler"
     ports: !override
       - "9004:8080"
 
-  right_of_access_augmenter:
+  access_augmenter:
     extends: scraper
-    command: "lambdas.right_of_access_augmenter.handler"
+    command: "lambdas.access_augmenter.handler"
     ports: !override
       - "9005:8080"
 
-  right_of_access_indexer:
+  access_indexer:
     extends: scraper
-    command: "lambdas.right_of_access_indexer.handler"
+    command: "lambdas.access_indexer.handler"
     ports: !override
       - "9006:8080"
 
