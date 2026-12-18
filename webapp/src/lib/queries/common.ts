@@ -1,8 +1,10 @@
 import { Types as OpenSearchTypes } from "@opensearch-project/opensearch";
 import "server-only";
 import { SortKey, SortOrder } from "../search-params";
+import { getClient } from "./client";
 
 export const outcomesIndex = process.env.OUTCOMES_INDEX!;
+export const accessIndex = process.env.ACCESS_INDEX!;
 
 export type PaginationOptions = {
   from: number;
@@ -209,3 +211,64 @@ export const getQuery = ({ query }: QueryOptions) =>
         },
       ]
     : [{ match_all: {} }];
+
+type QueryContainer = OpenSearchTypes.Common_QueryDsl.QueryContainer;
+
+export type SearchCasesRequest = {
+  index: string;
+  from: number;
+  size: number;
+  should: QueryContainer[];
+  filter: QueryContainer[];
+  sort: OpenSearchTypes.Common.SortOptions[];
+  /** Names the request in debug logs. */
+  label: string;
+};
+
+/**
+ * Runs a paginated search against an indexed-cases index and returns each hit's `display`.
+ * Shared by every case type; callers choose the index, filters and sort.
+ */
+export const searchCases = async <T>(
+  { index, from, size, should, filter, sort, label }: SearchCasesRequest,
+  debug = false,
+): Promise<{ size: number; docs: T[] }> => {
+  const client = await getClient();
+  const body = {
+    from,
+    size,
+    track_total_hits: true,
+    query: {
+      bool: {
+        should,
+        filter,
+      },
+    },
+    sort,
+    _source: ["display"],
+  };
+
+  if (debug) {
+    console.log(`Request body (${label}):`);
+    console.dir(body, { depth: null });
+  }
+
+  const response = await client.search({ index, body });
+
+  if (debug) {
+    console.log(`Response body (${label}):`);
+    console.dir(response.body);
+  }
+
+  const totalHits =
+    typeof response.body.hits.total === "number"
+      ? response.body.hits.total
+      : (response.body.hits.total?.value ?? 0);
+
+  return {
+    size: totalHits,
+    docs: response.body.hits.hits.map(
+      (hit) => (hit._source as { display: T }).display,
+    ),
+  };
+};

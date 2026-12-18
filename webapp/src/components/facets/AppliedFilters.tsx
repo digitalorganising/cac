@@ -3,23 +3,23 @@ import Link from "next/link";
 import React from "react";
 import { Entries } from "type-fest";
 import { formatSecondsDuration } from "@/lib/duration";
-import { Facets, MultiSelectFacet } from "@/lib/queries/facets";
-import {
-  AppSearchParams,
-  appSearchParamsCache,
-  appSearchParamsSerializer,
-  deleteParamValue,
-} from "@/lib/search-params";
+import { Bucket } from "@/lib/queries/facets";
+import { AppSearchParams, deleteParamValue } from "@/lib/search-params";
 import { filterLabels, humanizeDate } from "./common";
 
-export type FilterEntries = Record<
-  keyof AppSearchParams,
-  { value: string | Date | number; label?: string }[]
+type FilterValue = string | Date | number;
+
+export type FilterEntries<P extends object = AppSearchParams> = Record<
+  keyof P,
+  { value: FilterValue; label?: string }[]
 >;
 
+/** Builds a URL on the current search page from (a subset of) its params. */
+export type UrlBuilder<P extends object> = (values: Partial<P>) => string;
+
 const renderValue = (
-  value?: string | Date | number,
-  key?: keyof AppSearchParams,
+  value?: FilterValue,
+  key?: PropertyKey,
 ): string | undefined => {
   // TODO: make this less terrible; renderers for each key
   if (key === "durations.overall.from" || key === "durations.overall.to") {
@@ -37,12 +37,18 @@ const renderValue = (
   return value;
 };
 
-export async function AppliedLabelledFilters({
+type AppliedFiltersProps<P extends object> = {
+  filterEntries: FilterEntries<P>;
+  params: P & { query?: string | null };
+  url: UrlBuilder<P>;
+};
+
+export async function AppliedLabelledFilters<P extends object>({
   filterEntries,
   facetsPromise,
-}: {
-  filterEntries: FilterEntries;
-  facetsPromise: Promise<Facets>;
+  ...props
+}: AppliedFiltersProps<P> & {
+  facetsPromise: Promise<{ multiSelect: Partial<Record<string, Bucket[]>> }>;
 }) {
   const facets = await facetsPromise;
   const filterEntriesWithLabels = Object.fromEntries(
@@ -51,22 +57,21 @@ export async function AppliedLabelledFilters({
         key,
         entries.map((entry) => ({
           ...entry,
-          label: Object.values(
-            facets.multiSelect[key as MultiSelectFacet] ?? {},
-          )?.find((f) => f.value === entry.value)?.label,
+          label: (facets.multiSelect[key] ?? []).find(
+            (f) => f.value === entry.value,
+          )?.label,
         })),
       ],
     ),
-  ) as FilterEntries;
-  return <AppliedFilters filterEntries={filterEntriesWithLabels} />;
+  ) as FilterEntries<P>;
+  return <AppliedFilters filterEntries={filterEntriesWithLabels} {...props} />;
 }
 
-export default function AppliedFilters({
+export default function AppliedFilters<P extends object>({
   filterEntries,
-}: {
-  filterEntries: FilterEntries;
-}) {
-  const params = appSearchParamsCache.all();
+  params,
+  url,
+}: AppliedFiltersProps<P>) {
   const nAppliedFilters = Object.values(filterEntries).flat().length;
   return (
     <div className="flex flex-wrap gap-2">
@@ -75,11 +80,13 @@ export default function AppliedFilters({
           entries.map(({ value, label }) => (
             <Link
               key={`filter-${key}-${value}`}
-              href={
-                appSearchParamsSerializer(
-                  deleteParamValue(params, key, value),
-                ) || "/"
-              }
+              href={url(
+                deleteParamValue(
+                  params as AppSearchParams,
+                  key,
+                  value as never,
+                ) as Partial<P>,
+              )}
               className="flex gap-x-2 items-center bg-slate-100 rounded-md px-3 py-2 border border-slate-200 group"
             >
               <span className="text-sm text-nowrap">
@@ -94,7 +101,7 @@ export default function AppliedFilters({
       )}
       {nAppliedFilters > 1 ? (
         <Link
-          href={appSearchParamsSerializer({ query: params.query }) || "/"}
+          href={url({ query: params.query } as unknown as Partial<P>)}
           className="flex gap-x-2 items-center bg-transparent rounded-md px-3 py-2 border border-slate-200 group"
         >
           <span className="text-sm text-nowrap group-hover:underline font-semibold">

@@ -13,6 +13,8 @@ import {
 } from "nuqs/server";
 import { eventTypes, outcomeStates } from "./types";
 
+// Shared parser definitions: every case type's params are built from these.
+
 const sortKeys = [
   "relevance",
   "lastEvent",
@@ -21,12 +23,15 @@ const sortKeys = [
   "bargainingUnitSize",
 ] as const;
 const sortOrders = ["asc", "desc"] as const;
-const sortPermutations = sortKeys.flatMap((key) =>
-  sortOrders.map((order): `${typeof key}-${typeof order}` => `${key}-${order}`),
-);
 
 export type SortKey = (typeof sortKeys)[number];
 export type SortOrder = (typeof sortOrders)[number];
+
+const sortPermutationsOf = <const K extends SortKey>(keys: readonly K[]) =>
+  keys.flatMap((key) =>
+    sortOrders.map((order): `${K}-${SortOrder}` => `${key}-${order}`),
+  );
+const sortPermutations = sortPermutationsOf(sortKeys);
 
 const parseAsUniqueArrayOf = <T>(
   valueParser: ParserBuilder<T>,
@@ -50,13 +55,21 @@ const parseAsUniqueArrayOf = <T>(
   }).withDefault([]);
 };
 
-export const appSearchParamsParser = {
+const sharedParsers = {
   query: parseAsString,
   page: parseAsInteger.withDefault(1),
-  sort: parseAsStringLiteral(sortPermutations).withDefault("relevance-desc"),
   "parties.unions": parseAsUniqueArrayOf(parseAsString),
-  "parties.employer": parseAsUniqueArrayOf(parseAsString),
   reference: parseAsString,
+  debug: parseAsBoolean.withDefault(false),
+};
+
+export const appSearchParamsParser = {
+  query: sharedParsers.query,
+  page: sharedParsers.page,
+  sort: parseAsStringLiteral(sortPermutations).withDefault("relevance-desc"),
+  "parties.unions": sharedParsers["parties.unions"],
+  "parties.employer": parseAsUniqueArrayOf(parseAsString),
+  reference: sharedParsers.reference,
   state: parseAsUniqueArrayOf(parseAsStringLiteral(outcomeStates)),
   "bargainingUnit.size.from": parseAsInteger,
   "bargainingUnit.size.to": parseAsInteger,
@@ -68,7 +81,7 @@ export const appSearchParamsParser = {
   "company.sics.code": parseAsUniqueArrayOf(parseAsString),
   "events.date.from": parseAsIsoDate,
   "events.date.to": parseAsIsoDate,
-  debug: parseAsBoolean.withDefault(false),
+  debug: sharedParsers.debug,
 };
 
 export const appSearchParamsCache = createSearchParamsCache(
@@ -81,16 +94,54 @@ export const appSearchParamsSerializer = createSerializer(
 
 export type AppSearchParams = inferParserType<typeof appSearchParamsParser>;
 
-type SingleValue<K extends keyof AppSearchParams> =
-  NonNullable<AppSearchParams[K]> extends (infer V)[]
-    ? V
-    : NonNullable<AppSearchParams[K]>;
+/** Builds a URL for the recognition outcomes search page. */
+export const appUrl = (values: Partial<AppSearchParams>) =>
+  appSearchParamsSerializer("/", values);
 
-export const addParamValue = <const K extends keyof AppSearchParams>(
-  params: AppSearchParams,
+// Access cases (/access). Sort keys are a subset of the recognition ones, so the
+// shared client-side query state hooks accept them.
+export const accessSortKeys = [
+  "relevance",
+  "applicationDate",
+] as const satisfies readonly SortKey[];
+
+export const accessSearchParamsParser = {
+  query: sharedParsers.query,
+  page: sharedParsers.page,
+  sort: parseAsStringLiteral(sortPermutationsOf(accessSortKeys)).withDefault(
+    "relevance-desc",
+  ),
+  "parties.unions": sharedParsers["parties.unions"],
+  reference: sharedParsers.reference,
+  debug: sharedParsers.debug,
+};
+
+export const accessSearchParamsCache = createSearchParamsCache(
+  accessSearchParamsParser,
+);
+
+export const accessSearchParamsSerializer = createSerializer(
+  accessSearchParamsParser,
+);
+
+export type AccessSearchParams = inferParserType<
+  typeof accessSearchParamsParser
+>;
+
+export const accessPath = "/access";
+
+/** Builds a URL for the access search page. */
+export const accessUrl = (values: Partial<AccessSearchParams>) =>
+  accessSearchParamsSerializer(accessPath, values);
+
+type SingleValue<P, K extends keyof P> =
+  NonNullable<P[K]> extends (infer V)[] ? V : NonNullable<P[K]>;
+
+export const addParamValue = <P extends object, const K extends keyof P>(
+  params: P,
   key: K,
-  value: SingleValue<K>,
-): AppSearchParams => {
+  value: SingleValue<P, K>,
+): P => {
   const currentValue = params[key];
   if (Array.isArray(currentValue)) {
     return { ...params, [key]: [...currentValue, value] };
@@ -98,11 +149,11 @@ export const addParamValue = <const K extends keyof AppSearchParams>(
   return { ...params, [key]: [value] };
 };
 
-export const deleteParamValue = <const K extends keyof AppSearchParams>(
-  params: AppSearchParams,
+export const deleteParamValue = <P extends object, const K extends keyof P>(
+  params: P,
   key: K,
-  value?: SingleValue<K>,
-): AppSearchParams => {
+  value?: SingleValue<P, K>,
+): P => {
   if (value === undefined) {
     return {
       ...params,

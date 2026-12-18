@@ -25,15 +25,21 @@ export const eventTypes = [
 
 export type EventType = (typeof eventTypes)[number];
 
-export type OutcomeEvent = {
-  type: {
-    value: EventType;
-    label: string;
-  };
+/** A machine value with its human-readable label, as indexed by the pipeline. */
+export type LabelledValue<T extends string> = {
+  value: T;
+  label: string;
+};
+
+/** A timeline event; shared by every case type. */
+export type CaseEvent<T extends EventType = EventType> = {
+  type: LabelledValue<T>;
   date: string;
   description?: string;
   sourceDocumentUrl?: string;
 };
+
+export type OutcomeEvent = CaseEvent<EventType>;
 
 export const outcomeStates = [
   "withdrawn",
@@ -47,12 +53,9 @@ export const outcomeStates = [
   "closed",
 ] as const;
 
-export type OutcomeState = {
-  value: (typeof outcomeStates)[number];
-  label: string;
-};
+export type OutcomeState = LabelledValue<(typeof outcomeStates)[number]>;
 
-type OutcomeParties = {
+export type Parties = {
   unions: string[];
   employer: string;
 };
@@ -124,7 +127,7 @@ export type Outcome = {
   cacUrl: string;
   lastUpdated: string;
   state: OutcomeState;
-  parties: OutcomeParties;
+  parties: Parties;
   bargainingUnit?: OutcomeBargainingUnit;
   ballot?: OutcomeBallot;
   events: OutcomeEvent[];
@@ -134,4 +137,36 @@ export type Outcome = {
     acceptance: OutcomeDuration;
   };
   company?: OutcomeCompany;
+};
+
+/**
+ * Access cases (references like FTA/01/2026). Must match `display` from the
+ * pipeline's access/transform.py. Event types are a subset of `eventTypes`,
+ * so they share the recognition timeline icons and colours.
+ */
+export const accessEventTypes = [
+  "application_received",
+] as const satisfies readonly EventType[];
+
+export type AccessEventType = (typeof accessEventTypes)[number];
+
+/**
+ * Access cases have no state machine yet: its status is derived in the webapp from the
+ * events (`getAccessState`). Values reuse recognition state names, so they share
+ * badge colours.
+ */
+export const accessStates = ["pending_application_decision"] as const;
+
+export type AccessState = LabelledValue<(typeof accessStates)[number]>;
+
+export type AccessCase = {
+  title: string;
+  reference: string;
+  cacUrl: string;
+  lastUpdated: string;
+  parties: Parties;
+  events: CaseEvent<AccessEventType>[];
+  keyDates: {
+    applicationReceived: string | null;
+  };
 };

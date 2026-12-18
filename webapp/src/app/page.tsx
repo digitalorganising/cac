@@ -5,7 +5,7 @@ import OutcomePagination from "@/components/search/OutcomePagination";
 import ResultListControls from "@/components/search/ResultListControls";
 import { PAGE_SIZE, getOutcomes } from "@/lib/queries/outcomes";
 import { appSearchParamsToOutcomesOptions } from "@/lib/queries/util";
-import { appSearchParamsCache } from "@/lib/search-params";
+import { appSearchParamsCache, appUrl } from "@/lib/search-params";
 import { Outcome } from "@/lib/types";
 
 export async function generateMetadata({
@@ -66,6 +66,8 @@ async function OutcomesResults({
   debug: boolean;
 }) {
   const { size, docs } = await outcomes;
+  const params = appSearchParamsCache.all();
+  const pageUrl = (n: number) => appUrl({ ...params, page: n });
   return (
     <>
       <ResultListControls nResults={size} hasQuery={hasQuery}>
@@ -73,6 +75,7 @@ async function OutcomesResults({
           className="hidden md:block"
           totalPages={Math.ceil(size / PAGE_SIZE)}
           page={page}
+          pageUrl={pageUrl}
         />
       </ResultListControls>
       <section className="container space-y-4 xs:space-y-5 sm:space-y-6 my-3 px-0">
@@ -93,6 +96,7 @@ async function OutcomesResults({
         <OutcomePagination
           totalPages={Math.ceil(size / PAGE_SIZE)}
           page={page}
+          pageUrl={pageUrl}
         />
       </div>
     </>

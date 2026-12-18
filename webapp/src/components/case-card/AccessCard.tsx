@@ -1,0 +1,53 @@
+import { getAccessState } from "@/lib/access";
+import {
+  accessSearchParamsCache,
+  accessUrl,
+  addParamValue,
+} from "@/lib/search-params";
+import { AccessCase } from "@/lib/types";
+import { CaseCard, CaseDetails, StateBadge, UnionLinks } from "./CaseCard";
+
+type Props = {
+  accessCase: AccessCase;
+  showDebugView?: boolean;
+};
+
+export default function AccessCard({
+  accessCase,
+  showDebugView = false,
+}: Props) {
+  const params = accessSearchParamsCache.all();
+  return (
+    <CaseCard
+      title={accessCase.title}
+      titleHref={accessUrl({ reference: accessCase.reference })}
+      cacUrl={accessCase.cacUrl}
+      cacLinkLabel="View this case on gov.uk"
+      lastUpdated={accessCase.lastUpdated}
+      timelineId={accessCase.reference}
+      events={accessCase.events}
+      debugData={showDebugView ? accessCase : undefined}
+      details={
+        <CaseDetails className="md:w-1/2">
+          <dt>Status</dt>
+          <dd className="whitespace-nowrap">
+            <StateBadge state={getAccessState()} />
+          </dd>
+
+          <dt>Union</dt>
+          <dd>
+            <UnionLinks
+              unions={accessCase.parties.unions}
+              hrefFor={(union) =>
+                accessUrl(addParamValue(params, "parties.unions", union))
+              }
+            />
+          </dd>
+
+          <dt>Employer</dt>
+          <dd>{accessCase.parties.employer}</dd>
+        </CaseDetails>
+      }
+    />
+  );
+}

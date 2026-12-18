@@ -1,0 +1,150 @@
+import { ExternalLinkIcon } from "@radix-ui/react-icons";
+import dayjs from "dayjs";
+import Link from "next/link";
+import { Fragment, ReactNode } from "react";
+import { Timeline } from "@/components/timeline/timeline";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CaseEvent, LabelledValue } from "@/lib/types";
+import { cn, getStateCategory } from "@/lib/utils";
+import DebugView from "./DebugView";
+import DecisionTimelineItem from "./DecisionTimelineItem";
+
+// The shell shared by every case type's card: header (title, CAC link), timeline,
+// a details list supplied by the case type, and the debug view.
+
+type CaseCardProps = {
+  title: string;
+  /** Where the title links: the search page filtered to this case. */
+  titleHref: string;
+  cacUrl: string;
+  cacLinkLabel: string;
+  lastUpdated: string;
+  timelineId: string;
+  events: CaseEvent[];
+  /** The case type's details, usually a `CaseDetails` list. */
+  details: ReactNode;
+  /** Shown as JSON when set (`?debug=1`). */
+  debugData?: object;
+};
+
+export function CaseCard({
+  title,
+  titleHref,
+  cacUrl,
+  cacLinkLabel,
+  lastUpdated,
+  timelineId,
+  events,
+  details,
+  debugData,
+}: CaseCardProps) {
+  return (
+    <Card>
+      <CardHeader className="space-y-0 space-x-3 flex flex-row items-center justify-between mb-2">
+        <Link href={titleHref} className="flex items-center gap-x-2 group">
+          <CardTitle className="text-md xs:text-xl group-hover:underline">
+            {title}
+          </CardTitle>
+        </Link>
+        <Link
+          aria-label={cacLinkLabel}
+          href={cacUrl}
+          target="_blank"
+          className="shrink-0 self-start size-6 xs:size-auto p-0 xs:m-1 flex flex-row items-center justify-center text-nowrap xs:space-x-2 rounded-full border xs:px-2.5 xs:py-0.5 text-xs border-transparent bg-slate-200 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 hover:bg-slate-300"
+        >
+          <span className="hidden xs:inline">
+            Last published:&nbsp;
+            <time className="hidden xs:inline" dateTime={lastUpdated}>
+              {dayjs(lastUpdated).format("D MMMM YYYY")}
+            </time>
+          </span>
+          <ExternalLinkIcon className="size-3" />
+        </Link>
+      </CardHeader>
+      <CardContent className="flex flex-col p-3 md:p-5 md:pt-2.5 md:flex-row sm:space-x-4 w-full">
+        <Timeline className="md:w-1/2">
+          {events.map((e) => (
+            <DecisionTimelineItem
+              key={e.type.value}
+              event={e}
+              timelineId={timelineId}
+            />
+          ))}
+        </Timeline>
+        {details}
+      </CardContent>
+      {debugData ? <DebugView data={debugData} /> : null}
+    </Card>
+  );
+}
+
+export function CaseDetails({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <dl
+      className={cn(
+        "grid grid-cols-[minmax(160px,_1fr)_auto] lg:grid-cols-[160px_minmax(auto,_100%)] auto-rows-min items-baseline",
+        "xs:gap-x-2 md:gap-x-4 xs:gap-y-0.5 lg:gap-y-3",
+        "[&>dt]:font-medium [&>dt]:col-start-1 [&>dd]:col-start-1 lg:[&>dd]:col-start-2 max-lg:[&>dt]:mt-2.5",
+        className,
+      )}
+    >
+      {children}
+    </dl>
+  );
+}
+
+export function UnionLinks({
+  unions,
+  hrefFor,
+}: {
+  unions: string[];
+  /** The search page filtered to this union. */
+  hrefFor: (union: string) => string;
+}) {
+  return unions.map((unionName, i) => (
+    <Fragment key={unionName}>
+      <Link
+        href={hrefFor(unionName)}
+        className="text-primary underline underline-offset-4 hover:font-medium"
+      >
+        {unionName}
+      </Link>
+      {i !== unions.length - 1 ? ", " : null}
+    </Fragment>
+  ));
+}
+
+const classForState = (state: LabelledValue<string>): string => {
+  switch (getStateCategory(state.value)) {
+    case "withdrawn":
+      return "bg-slate-200";
+    case "pending":
+      return "bg-amber-200";
+    case "successful":
+      return "bg-green-300";
+    case "unsuccessful":
+      return "bg-red-300";
+    default:
+      return "bg-slate-200";
+  }
+};
+
+/** A case's status, coloured by its category (pending, successful, ...). */
+export function StateBadge({ state }: { state: LabelledValue<string> }) {
+  return (
+    <span
+      className={cn(
+        "rounded-md px-2.5 py-0.5 inline-block overflow-hidden align-top text-ellipsis max-w-full",
+        classForState(state),
+      )}
+    >
+      {state.label}
+    </span>
+  );
+}

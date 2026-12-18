@@ -2,10 +2,6 @@ import { Cross2Icon, MixerHorizontalIcon } from "@radix-ui/react-icons";
 import { Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import {
-  appSearchParamsCache,
-  appSearchParamsSerializer,
-} from "@/lib/search-params";
 import { Button } from "../ui/button";
 import CountBadge from "../ui/count-badge";
 import {
@@ -21,13 +17,18 @@ import {
 export default function MobileDialog({
   nAppliedFilters,
   reference,
+  clearAllHref,
+  clearReferenceHref,
   children,
 }: {
   nAppliedFilters: number;
   reference?: { value: string }[];
+  /** The current search with every filter removed. */
+  clearAllHref: string;
+  /** The current search without the reference filter. */
+  clearReferenceHref: string;
   children: React.ReactNode;
 }) {
-  const params = appSearchParamsCache.all();
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -47,13 +48,7 @@ export default function MobileDialog({
           <div className="fixed h-18 z-250 bottom-0 left-0 bg-white border-t border-gray-200 w-full p-4 flex justify-end items-center gap-2">
             <DialogClose asChild>
               <Button className="cursor-pointer" variant="outline" asChild>
-                <Link
-                  href={
-                    appSearchParamsSerializer({ query: params.query }) || "/"
-                  }
-                >
-                  Clear all
-                </Link>
+                <Link href={clearAllHref}>Clear all</Link>
               </Button>
             </DialogClose>
             <DialogClose asChild>
@@ -71,12 +66,7 @@ export default function MobileDialog({
         {reference ? (
           <DialogClose asChild>
             <Link
-              href={
-                appSearchParamsSerializer({
-                  ...params,
-                  reference: null,
-                }) || "/"
-              }
+              href={clearReferenceHref}
               className="flex p-2 mb-2 mt-3 text-sm w-full items-center space-x-2 justify-center mx-auto border border-slate-200 bg-slate-100 rounded-md"
             >
               <div>

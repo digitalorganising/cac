@@ -44,11 +44,12 @@ Server-side code uses `@opensearch-project/opensearch` (`webapp/src/lib/queries/
 | `OPENSEARCH_ENDPOINT` | Cluster URL (same Bonsai host as the pipeline) |
 | `OPENSEARCH_CREDENTIALS_SECRET` | AWS Secrets Manager ARN; JSON `{username, password}` |
 | `OUTCOMES_INDEX` | Index to query (e.g. `outcomes-indexed` or `outcomes-indexed-1012`) |
+| `ACCESS_INDEX` | Access-case index for `/access` (e.g. `access-indexed-1012`) |
 | `AWS_REGION` / `AWS_ROLE_ARN` | Vercel OIDC → IAM role for Secrets Manager access |
 
 Terraform sets these on the Vercel project (`terraform/vercel.tf`). Queries run only in **server components** and route handlers (`import "server-only"`), with results cached via Next.js `"use cache: remote"` + `cacheLife("hours")`.
 
-The webapp reads **one index only**: `OUTCOMES_INDEX`. It never touches `outcomes-raw`, `outcomes-augmented`, or `disambiguated-companies`. Those are pipeline-internal; the indexer’s job is to denormalise everything the UI needs into `outcomes-indexed`.
+The webapp reads **only the indexed indices**: `OUTCOMES_INDEX` for recognition outcomes and `ACCESS_INDEX` for `/access`. It never touches the raw or augmented indices, or `disambiguated-companies`. Those are pipeline-internal; each indexer’s job is to denormalise everything the UI needs into its `*-indexed` index.
 
 ### What each stored document contains
 
@@ -76,7 +77,7 @@ TypeScript contract: `webapp/src/lib/types.ts` `Outcome`. This must match `trans
 - **Derived dates:** `keyDates` (applicationReceived, outcomeConcluded, methodAgreed)
 - **Derived durations:** `durations.overall` / `durations.acceptance` (seconds + `eq` | `gte` relation)
 
-`OutcomeCard` (`webapp/src/components/outcome-card/`) is the main consumer. With `?debug=1`, it shows the raw `display` JSON.
+`OutcomeCard` (`webapp/src/components/outcome-card/`) is the main consumer. It is built on the shared `CaseCard` shell (`webapp/src/components/case-card/`: header, timeline, details slot, debug view), which `AccessCard` also uses. With `?debug=1`, it shows the raw `display` JSON.
 
 ### How the webapp queries OpenSearch
 
@@ -126,6 +127,7 @@ Fields the scraper depends on from each `outcome` in that response: `reference`,
 | Route | Data source |
 |-------|-------------|
 | `/` (search) | `getOutcomes` + `getFacets` via parallel routes (`@faceting`) |
+| `/access` | `getAccessCases` + `getAccessFacets` (`lib/queries/access.ts`) on `ACCESS_INDEX` |
 | `/dashboard` | `dashboard.ts` aggregation helpers |
 | `/docs/*` | Static MDX; no OpenSearch |
 
@@ -170,7 +172,7 @@ GOV.UK #right-of-access sections (2026+)
 - Parties are copied into `full_text`, because the document text is boilerplate.
 - Orchestrated by its own Step Function, `access-pipeline` (`terraform/state-machine/access-pipeline.asl.json`): Scraper → distributed Map → Augmenter → Indexer, with no disambiguation branch. It runs on its own schedule (`check-access`), with the same cron and `{"indexSuffix": "1012"}` as recognition. Failures alert through the same SNS topic.
 - The Lambdas are `pipeline-access-{scraper,augmenter,indexer}` (`terraform/pipeline.tf`), built from the same image. CI updates them alongside the others (`.github/workflows/pipeline.yml`, `gha.tf`).
-- Vercel has `ACCESS_INDEX` (`access-indexed-1012`), but the webapp does not read it yet.
+- The webapp lists cases at `/access` (`webapp/src/app/access/page.tsx`), reading `ACCESS_INDEX` (`access-indexed-1012` on Vercel). It must match `display` from `access/transform.py`: TypeScript `AccessCase` in `webapp/src/lib/types.ts`. Its search params (`accessSearchParamsParser` in `search-params.ts`) are built from the same parser definitions as recognition: query, page, sort (relevance or application date), `parties.unions`, reference and debug. Query, filter and sort helpers are shared through `lib/queries/common.ts` (`searchCases`, `getFilters`, `getQuery`). The root layout's `SearchHeader` keeps searches on the current section.
 
 ## Step Functions: Lambda payloads and handoffs
 
