@@ -10,6 +10,6 @@ resource "bonsai_cluster" "cac_search" {
   }
 
   release = {
-    slug = "opensearch-2.19.5"
+    slug = "opensearch-3.9.0"
   }
 }

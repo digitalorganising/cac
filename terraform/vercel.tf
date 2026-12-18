@@ -6,6 +6,13 @@ resource "vercel_project" "cac_webapp" {
     enabled     = true
     issuer_mode = "team"
   }
+
+  # Match the live project: provider v5 otherwise unsets these.
+  skew_protection = "12 hours"
+  resource_config = {
+    fluid                    = true
+    function_default_regions = ["iad1"]
+  }
 }
 
 locals {
@@ -17,6 +24,7 @@ resource "vercel_project_environment_variable" "cac_webapp_opensearch_endpoint" 
   key        = "OPENSEARCH_ENDPOINT"
   value      = local.opensearch_endpoint
   target     = local.vercel_envs
+  sensitive  = false
 }
 
 resource "vercel_project_environment_variable" "cac_webapp_opensearch_credentials_secret" {
@@ -24,6 +32,7 @@ resource "vercel_project_environment_variable" "cac_webapp_opensearch_credential
   key        = "OPENSEARCH_CREDENTIALS_SECRET"
   value      = module.opensearch_credentials.arn
   target     = local.vercel_envs
+  sensitive  = false
 }
 
 resource "vercel_project_environment_variable" "cac_webapp_outcomes_index" {
@@ -31,10 +40,19 @@ resource "vercel_project_environment_variable" "cac_webapp_outcomes_index" {
   key        = "OUTCOMES_INDEX"
   value      = "outcomes-indexed"
   target     = local.vercel_envs
+  sensitive  = false
 
   lifecycle {
     ignore_changes = [value]
   }
+}
+
+resource "vercel_project_environment_variable" "cac_webapp_right_of_access_index" {
+  project_id = vercel_project.cac_webapp.id
+  key        = "RIGHT_OF_ACCESS_INDEX"
+  value      = "right-of-access-indexed-1012"
+  target     = local.vercel_envs
+  sensitive  = false
 }
 
 resource "vercel_project_environment_variable" "cac_webapp_aws_region" {
@@ -42,6 +60,7 @@ resource "vercel_project_environment_variable" "cac_webapp_aws_region" {
   key        = "AWS_REGION"
   value      = local.region
   target     = local.vercel_envs
+  sensitive  = false
 }
 
 resource "vercel_project_environment_variable" "cac_webapp_aws_role_arn" {
@@ -49,6 +68,7 @@ resource "vercel_project_environment_variable" "cac_webapp_aws_role_arn" {
   key        = "AWS_ROLE_ARN"
   value      = aws_iam_role.cac_webapp_vercel.arn
   target     = local.vercel_envs
+  sensitive  = false
 }
 
 resource "vercel_project_domain" "cac_digitalorganising" {

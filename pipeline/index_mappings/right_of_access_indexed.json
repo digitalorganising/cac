@@ -1,0 +1,46 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "id": { "type": "keyword" },
+    "full_text": { "type": "text" },
+    "documents": {
+      "properties": {
+        "application_received": {
+          "type": "text",
+          "copy_to": "full_text",
+          "index": false
+        }
+      }
+    },
+    "display": { "type": "object", "enabled": false },
+    "filter": {
+      "properties": {
+        "lastUpdated": { "type": "date" },
+        "reference": { "type": "keyword" },
+        "parties": {
+          "properties": {
+            "unions": {
+              "type": "text",
+              "copy_to": "full_text",
+              "fields": { "keyword": { "type": "keyword" } }
+            },
+            "employer": {
+              "type": "text",
+              "copy_to": "full_text",
+              "fields": { "keyword": { "type": "keyword" } }
+            }
+          }
+        },
+        "keyDates.applicationReceived": { "type": "date" },
+        "events.type": { "type": "keyword" },
+        "events.date": { "type": "date" }
+      }
+    },
+    "facet": {
+      "properties": {
+        "parties.unions": { "type": "keyword" },
+        "events.type": { "type": "keyword" }
+      }
+    }
+  }
+}

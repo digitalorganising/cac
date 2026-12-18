@@ -11,7 +11,7 @@ terraform {
     }
     vercel = {
       source  = "vercel/vercel"
-      version = "~> 3.2.0"
+      version = "~> 5.33"
     }
     bonsai = {
       source  = "omc/bonsai"
@@ -39,6 +39,10 @@ provider "aws" {
   profile = local.profile
 }
 
+# Authenticates with OIDC token exchange (provider >= 5.32.2): pass the caller's
+# identity token in VERCEL_TERRAFORM_OIDC_TOKEN (or a file path in
+# VERCEL_TERRAFORM_OIDC_TOKEN_FILE_PATH). It must match an OIDC policy on the team.
+# VERCEL_API_TOKEN, if set, takes precedence over OIDC, so leave it unset.
 provider "vercel" {
   team = "digital-organising"
 }

@@ -5,35 +5,23 @@ from typing import Optional
 
 import crochet
 from pydantic import BaseModel
-from opensearchpy import helpers
 from scrapy.crawler import CrawlerRunner, Crawler
 from scrapy.utils.reactor import install_reactor
 from scrapy.utils.log import configure_logging
 from scrapy import signals
 
-from pipeline.spider import QuietDroppedLogFormatter
 from pipeline.spider.updated_outcomes import UpdatedOutcomesSpider
 from pipeline.spider.cac_outcome_spider import CacOutcomeOpensearchPipeline
 from pipeline.types.decisions import decision_raw_mapping
 
-from . import client, lambda_friendly_run_async
+from .scraping import Redrive, do_redrive, int_env, log_settings
 
 # Install the asyncio reactor for Lambda compatibility
 install_reactor("twisted.internet.asyncioreactor.AsyncioSelectorReactor")
 crochet.setup()
 
 logging.getLogger().handlers.clear()
-log_settings = {
-    "LOG_LEVEL": "INFO",
-    "LOG_FORMATTER": QuietDroppedLogFormatter,
-}
 configure_logging(log_settings)
-
-
-class Redrive(BaseModel):
-    complete: bool = False
-    augment: bool = True
-    ids: Optional[list[str]] = None
 
 
 class ScraperEvent(BaseModel):
@@ -41,36 +29,6 @@ class ScraperEvent(BaseModel):
     limitItems: Optional[int] = None
     forceLastEvent: Optional[str] = None
     redrive: Optional[Redrive] = None
-
-
-def int_env(name, default=None):
-    value = os.getenv(name)
-    if value is None:
-        return default
-    return int(value)
-
-
-def do_redrive(redrive: Redrive, index: str):
-    if redrive.ids and not redrive.complete:
-        return [
-            {"_id": id, "_index": index, "passthrough": not redrive.augment}
-            for id in redrive.ids
-        ]
-    if redrive.complete:
-
-        async def get_all_refs():
-            refs = []
-            async for doc in helpers.async_scan(client, index=index, size=20):
-                refs.append(
-                    {
-                        "_id": doc["_id"],
-                        "_index": doc["_index"],
-                        "passthrough": not redrive.augment,
-                    }
-                )
-            return refs
-
-        return lambda_friendly_run_async(get_all_refs())
 
 
 def handler(event, context):
