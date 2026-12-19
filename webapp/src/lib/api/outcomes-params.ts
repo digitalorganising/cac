@@ -28,7 +28,7 @@ const otherRoutes =
  */
 export const outcomesParamsError = (params: URLSearchParams): string | null => {
   for (const key of params.keys()) {
-    if (!(key in outcomesSearchParamsParser)) {
+    if (!Object.hasOwn(outcomesSearchParamsParser, key)) {
       return `Unsupported parameter "${key}" for /api/outcomes, which only accepts parameters shared by recognition and access outcomes. ${otherRoutes}`;
     }
   }

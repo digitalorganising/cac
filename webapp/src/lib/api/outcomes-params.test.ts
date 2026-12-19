@@ -10,4 +10,5 @@ test("only shared params are accepted", () => {
     "/api/outcomes/recognition",
   );
   expect(err("sort=lastEvent-desc")).toContain("lastEvent-desc");
+  expect(err("toString=x")).toContain('"toString"');
 });
