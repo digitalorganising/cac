@@ -57,13 +57,13 @@ async def test_dry_run_writes_nothing(opensearch_client, indices):
     assert await is_writable(opensearch_client, source)
 
 
-@pytest.mark.parametrize("method", ["clone", "reindex"])
+@pytest.mark.parametrize("method", ["clone", "reindex", "copy"])
 async def test_apply_copies_and_dest_is_writable(opensearch_client, indices, method):
     source, dest = await indices(3), await indices()
     results = await migrate(
         opensearch_client, [(source, dest)], apply=True, method=method
     )
-    assert [(r.status, r.count) for r in results] == [("cloned", 3)]
+    assert [(r.status, r.count) for r in results] == [("copied", 3)]
     source_mapping = await opensearch_client.indices.get_mapping(index=source)
     dest_mapping = await opensearch_client.indices.get_mapping(index=dest)
     assert dest_mapping[dest]["mappings"] == source_mapping[source]["mappings"]
@@ -73,6 +73,30 @@ async def test_apply_copies_and_dest_is_writable(opensearch_client, indices, met
 async def test_clone_leaves_source_read_only(opensearch_client, indices):
     source, dest = await indices(3), await indices()
     await migrate(opensearch_client, [(source, dest)], apply=True)
+    assert not await is_writable(opensearch_client, source)
+
+
+async def test_copy_preserves_ids_and_documents_across_pages(
+    opensearch_client, indices, monkeypatch
+):
+    # Bonsai refuses _clone and _reindex, so "copy" scrolls and bulk-writes itself
+    import pipeline.migrations.recognition_indices as migration
+
+    monkeypatch.setattr(migration, "COPY_BATCH_SIZE", 2)
+    source, dest = await indices(5), await indices()
+    await migrate(opensearch_client, [(source, dest)], apply=True, method="copy")
+
+    async def docs(index):
+        hits = await opensearch_client.search(index=index, body={"size": 100})
+        return {h["_id"]: h["_source"] for h in hits["hits"]["hits"]}
+
+    assert await docs(dest) == await docs(source)
+    assert len(await docs(dest)) == 5
+
+
+async def test_copy_leaves_source_read_only(opensearch_client, indices):
+    source, dest = await indices(3), await indices()
+    await migrate(opensearch_client, [(source, dest)], apply=True, method="copy")
     assert not await is_writable(opensearch_client, source)
 
 

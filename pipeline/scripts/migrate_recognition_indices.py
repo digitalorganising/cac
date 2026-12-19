@@ -11,6 +11,7 @@ Example:
   uv run python scripts/migrate_recognition_indices.py
   uv run python scripts/migrate_recognition_indices.py --apply
   uv run python scripts/migrate_recognition_indices.py --apply --method reindex
+  uv run python scripts/migrate_recognition_indices.py --apply --method copy  # Bonsai
 """
 
 import argparse
@@ -35,9 +36,13 @@ async def main():
     )
     parser.add_argument(
         "--method",
-        choices=["clone", "reindex"],
+        choices=["clone", "reindex", "copy"],
         default="clone",
-        help="clone (default; makes the source read-only) or reindex (fallback)",
+        help=(
+            "clone (default; makes the source read-only), reindex (fallback), or copy "
+            "(scroll + bulk from this machine; makes the source read-only; for Bonsai, "
+            "which refuses clone and reindex)"
+        ),
     )
     args = parser.parse_args()
     pairs = migration_pairs(args.suffix)

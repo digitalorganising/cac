@@ -2,14 +2,16 @@
 
 Clones by default (`_clone` copies mappings, settings and documents exactly, and needs a
 read-only source). `method="reindex"` is the fallback if the cluster refuses `_clone`.
-Never deletes anything.
+`method="copy"` scrolls the source and bulk-writes it from the client, for clusters
+(like Bonsai) that refuse both; it also makes the source read-only first, so nothing
+changes underneath it. Never deletes anything.
 """
 
 import logging
 from dataclasses import dataclass
 from typing import Literal
 
-from opensearchpy import AsyncOpenSearch
+from opensearchpy import AsyncOpenSearch, helpers
 
 from pipeline.recognition_indices import (
     AUGMENTED_NAMESPACE,
@@ -27,8 +29,10 @@ OLD_NAMESPACES = {
 }
 OLD_WITHDRAWALS_INDEX = "application-withdrawals"
 
-Status = Literal["planned", "cloned", "skipped"]
-Method = Literal["clone", "reindex"]
+Status = Literal["planned", "copied", "skipped"]
+Method = Literal["clone", "reindex", "copy"]
+
+COPY_BATCH_SIZE = 500
 
 
 class MigrationError(Exception):
@@ -81,6 +85,19 @@ async def _reindex(client: AsyncOpenSearch, source: str, dest: str):
     )
 
 
+async def _copy(client: AsyncOpenSearch, source: str, dest: str):
+    await client.indices.put_settings(index=source, body={"index.blocks.write": True})
+    mapping = (await client.indices.get_mapping(index=source))[source]["mappings"]
+    await client.indices.create(index=dest, body={"mappings": mapping})
+    actions = (
+        {"_index": dest, "_id": hit["_id"], "_source": hit["_source"]}
+        async for hit in helpers.async_scan(
+            client, index=source, size=COPY_BATCH_SIZE, preserve_order=False
+        )
+    )
+    await helpers.async_bulk(client, actions, chunk_size=COPY_BATCH_SIZE)
+
+
 async def _log_other_old_indices(client: AsyncOpenSearch, pairs):
     known = {source for source, _ in pairs}
     try:
@@ -124,14 +141,12 @@ async def migrate(
             results.append(PairResult(source, dest, "planned", source_count))
             continue
 
-        if method == "clone":
-            await _clone(client, source, dest)
-        else:
-            await _reindex(client, source, dest)
+        copy = {"clone": _clone, "reindex": _reindex, "copy": _copy}[method]
+        await copy(client, source, dest)
         dest_count = await _count(client, dest)
         if dest_count != source_count:
             raise MigrationError(
                 f"{dest} has {dest_count} docs after copy, {source} has {source_count}"
             )
-        results.append(PairResult(source, dest, "cloned", dest_count))
+        results.append(PairResult(source, dest, "copied", dest_count))
     return results
