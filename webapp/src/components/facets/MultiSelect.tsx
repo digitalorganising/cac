@@ -2,12 +2,16 @@
 
 import React from "react";
 import { useAppQueryState } from "@/lib/app-query-state";
-import { MultiSelectFacet } from "@/lib/queries/facets";
+import type { AccessMultiSelectFacet } from "@/lib/queries/access";
+import type { RecognitionMultiSelectFacet } from "@/lib/queries/recognition";
 import { cn } from "@/lib/utils";
 import { AccordionContent, AccordionItem } from "../ui/accordion";
 import { LabelledCheckbox } from "../ui/checkbox";
 import MultiSelect from "../ui/multi-select";
 import { AccordionFilter } from "./common";
+
+/** Shared by recognition and access facets. */
+type MultiSelectFacet = RecognitionMultiSelectFacet | AccessMultiSelectFacet;
 
 type Props = Omit<
   React.ComponentProps<typeof MultiSelect>,

@@ -10,9 +10,14 @@ from scrapy.utils.reactor import install_reactor
 from scrapy.utils.log import configure_logging
 from scrapy import signals
 
-from pipeline.spider.updated_outcomes import UpdatedOutcomesSpider
-from pipeline.spider.cac_outcome_spider import CacOutcomeOpensearchPipeline
+from pipeline.spider.updated_recognition_outcomes import (
+    UpdatedRecognitionOutcomesSpider,
+)
+from pipeline.spider.recognition_outcome_spider import (
+    RecognitionOutcomeOpensearchPipeline,
+)
 from pipeline.types.decisions import decision_raw_mapping
+from pipeline.recognition_indices import RAW_NAMESPACE
 
 from .scraping import Redrive, do_redrive, int_env, log_settings
 
@@ -24,7 +29,7 @@ logging.getLogger().handlers.clear()
 configure_logging(log_settings)
 
 
-class ScraperEvent(BaseModel):
+class RecognitionScraperEvent(BaseModel):
     indexSuffix: Optional[str] = None
     limitItems: Optional[int] = None
     forceLastEvent: Optional[str] = None
@@ -32,9 +37,9 @@ class ScraperEvent(BaseModel):
 
 
 def handler(event, context):
-    scraper_event = ScraperEvent.model_validate(event)
+    scraper_event = RecognitionScraperEvent.model_validate(event)
     index_suffix = scraper_event.indexSuffix
-    index = f"outcomes-raw-{index_suffix}" if index_suffix else "outcomes-raw"
+    index = f"{RAW_NAMESPACE}-{index_suffix}" if index_suffix else RAW_NAMESPACE
 
     if scraper_event.redrive:
         return do_redrive(scraper_event.redrive, index)
@@ -42,7 +47,7 @@ def handler(event, context):
     references = []
 
     def add_ref(item):
-        id = CacOutcomeOpensearchPipeline.id(None, item)
+        id = RecognitionOutcomeOpensearchPipeline.id(None, item)
         references.append(
             {
                 "_id": id,
@@ -52,15 +57,15 @@ def handler(event, context):
 
     @crochet.wait_for(timeout=60 * 60)  # More than the maximum possible lambda timeout
     def run_spider():
-        age_limit_days = int_env("UNTERMINATED_OUTCOMES_AGE_LIMIT_DAYS")
+        age_limit_days = int_env("UNTERMINATED_RECOGNITION_OUTCOMES_AGE_LIMIT_DAYS")
         settings = {
             "ITEM_PIPELINES": {
-                CacOutcomeOpensearchPipeline: 100,
+                RecognitionOutcomeOpensearchPipeline: 100,
             },
-            "OUTCOMES": {
+            "RECOGNITION": {
                 "API_BASE": os.getenv("API_BASE"),
                 "START_DATE": "2014-01-01",
-                "UNTERMINATED_OUTCOMES_AGE_LIMIT": (
+                "UNTERMINATED_RECOGNITION_OUTCOMES_AGE_LIMIT": (
                     timedelta(days=age_limit_days) if age_limit_days else None
                 ),
                 "FORCE_LAST_EVENT": scraper_event.forceLastEvent,
@@ -78,11 +83,17 @@ def handler(event, context):
             "CLOSESPIDER_ERRORCOUNT": 5,
             **log_settings,
         }
-        crawler = Crawler(UpdatedOutcomesSpider, settings)
+        crawler = Crawler(UpdatedRecognitionOutcomesSpider, settings)
+        crawlers.append(crawler)
         crawler.signals.connect(add_ref, signal=signals.item_scraped)
         runner = CrawlerRunner(settings)
         return runner.crawl(crawler)
 
+    crawlers = []
     run_spider()
+    # A webapp API failure must fail the Lambda (and so alert), not end the crawl early
+    start_error = crawlers[0].spider.start_error if crawlers[0].spider else None
+    if start_error is not None:
+        raise start_error
     logging.info(f"Scraped {len(references)} decisions")
     return references

@@ -1,4 +1,4 @@
-export const eventTypes = [
+export const recognitionEventTypes = [
   "application_received",
   "application_p35_valid",
   "application_p35_invalid",
@@ -23,7 +23,7 @@ export const eventTypes = [
   "case_closed",
 ] as const;
 
-export type EventType = (typeof eventTypes)[number];
+export type RecognitionEventType = (typeof recognitionEventTypes)[number];
 
 /** A machine value with its human-readable label, as indexed by the pipeline. */
 export type LabelledValue<T extends string> = {
@@ -32,16 +32,18 @@ export type LabelledValue<T extends string> = {
 };
 
 /** A timeline event; shared by every case type. */
-export type CaseEvent<T extends EventType = EventType> = {
+export type OutcomeEvent<
+  T extends RecognitionEventType = RecognitionEventType,
+> = {
   type: LabelledValue<T>;
   date: string;
   description?: string;
   sourceDocumentUrl?: string;
 };
 
-export type OutcomeEvent = CaseEvent<EventType>;
+export type RecognitionEvent = OutcomeEvent<RecognitionEventType>;
 
-export const outcomeStates = [
+export const recognitionStates = [
   "withdrawn",
   "pending_application_decision",
   "application_rejected",
@@ -53,7 +55,9 @@ export const outcomeStates = [
   "closed",
 ] as const;
 
-export type OutcomeState = LabelledValue<(typeof outcomeStates)[number]>;
+export type RecognitionState = LabelledValue<
+  (typeof recognitionStates)[number]
+>;
 
 export type Parties = {
   unions: string[];
@@ -74,7 +78,7 @@ export type BallotStats = {
   percentBU: number;
 };
 
-export type OutcomeBallot = {
+export type RecognitionBallot = {
   turnoutPercent: number;
   eligible: number;
   inFavor: BallotStats;
@@ -82,14 +86,14 @@ export type OutcomeBallot = {
   spoiled: BallotStats;
 };
 
-export type OutcomeKeyDates = {
+export type RecognitionKeyDates = {
   applicationReceived: string;
   lastEvent: string;
   outcomeConcluded?: string;
   methodAgreed?: string;
 };
 
-export type OutcomeDuration = {
+export type RecognitionDuration = {
   value: number;
   relation: "eq" | "gte";
 };
@@ -107,46 +111,46 @@ export const companySubtypes = [
 
 export type CompanySubtype = (typeof companySubtypes)[number];
 
-export type OutcomeCompanySic = {
+export type RecognitionCompanySic = {
   code: string;
   description: string;
   section: string;
 };
 
-export type OutcomeCompany = {
+export type RecognitionCompany = {
   type: "identified" | "unidentified";
   name: string;
   number?: string;
   subtype?: CompanySubtype;
-  sics: OutcomeCompanySic[];
+  sics: RecognitionCompanySic[];
 };
 
-export type Outcome = {
+export type RecognitionOutcome = {
   title: string;
   reference: string;
   cacUrl: string;
   lastUpdated: string;
-  state: OutcomeState;
+  state: RecognitionState;
   parties: Parties;
   bargainingUnit?: OutcomeBargainingUnit;
-  ballot?: OutcomeBallot;
-  events: OutcomeEvent[];
-  keyDates: OutcomeKeyDates;
+  ballot?: RecognitionBallot;
+  events: RecognitionEvent[];
+  keyDates: RecognitionKeyDates;
   durations: {
-    overall: OutcomeDuration;
-    acceptance: OutcomeDuration;
+    overall: RecognitionDuration;
+    acceptance: RecognitionDuration;
   };
-  company?: OutcomeCompany;
+  company?: RecognitionCompany;
 };
 
 /**
  * Access cases (references like FTA/01/2026). Must match `display` from the
- * pipeline's access/transform.py. Event types are a subset of `eventTypes`,
+ * pipeline's access/transform.py. Event types are a subset of `recognitionEventTypes`,
  * so they share the recognition timeline icons and colours.
  */
 export const accessEventTypes = [
   "application_received",
-] as const satisfies readonly EventType[];
+] as const satisfies readonly RecognitionEventType[];
 
 export type AccessEventType = (typeof accessEventTypes)[number];
 
@@ -159,13 +163,13 @@ export const accessStates = ["pending_application_decision"] as const;
 
 export type AccessState = LabelledValue<(typeof accessStates)[number]>;
 
-export type AccessCase = {
+export type AccessOutcome = {
   title: string;
   reference: string;
   cacUrl: string;
   lastUpdated: string;
   parties: Parties;
-  events: CaseEvent<AccessEventType>[];
+  events: OutcomeEvent<AccessEventType>[];
   keyDates: {
     applicationReceived: string | null;
   };

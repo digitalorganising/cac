@@ -1,5 +1,6 @@
 import os
 from pipeline.transforms import get_parties
+from pipeline.recognition_indices import AUGMENTED_NAMESPACE
 from pipeline.types.decisions import (
     DecisionRaw,
     DecisionAugmented,
@@ -54,7 +55,7 @@ async def process_ref(ref: DocumentRef):
         decision,
         ref,
         transform=augment_doc,
-        dest_namespace="outcomes-augmented",
+        dest_namespace=AUGMENTED_NAMESPACE,
         dest_mapping={"dynamic": "strict", "properties": decision_augmented_mapping},
         result_transform=transform_for_next_step,
     )

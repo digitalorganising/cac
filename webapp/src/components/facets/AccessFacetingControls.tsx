@@ -1,7 +1,7 @@
 import { ChevronDownIcon } from "@radix-ui/react-icons";
 import {
   AccessFacets,
-  GetAccessCasesOptions,
+  GetAccessOutcomesOptions,
   accessMultiSelectFacetNames,
   getAccessFacets,
 } from "@/lib/queries/access";
@@ -76,7 +76,7 @@ export default function AccessFacetingControls({
     reference,
   },
 }: {
-  options: GetAccessCasesOptions;
+  options: GetAccessOutcomesOptions;
 }) {
   const facetsPromise = getAccessFacets(
     {

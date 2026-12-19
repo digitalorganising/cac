@@ -68,7 +68,7 @@ resource "aws_cloudwatch_event_rule" "pipeline_alerts" {
     detail = {
       status = ["FAILED"],
       stateMachineArn = [
-        module.pipeline_step_function.state_machine_arn,
+        module.recognition_step_function.state_machine_arn,
         module.access_step_function.state_machine_arn
       ]
     }

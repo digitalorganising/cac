@@ -13,7 +13,7 @@ import { SortKey } from "@/lib/search-params";
 
 export type SortOption = { value: `${SortKey}-${SortOrder}`; label: string };
 
-export const outcomeSortOptions: SortOption[] = [
+export const recognitionSortOptions: SortOption[] = [
   { value: "relevance-desc", label: "Relevance" },
   {
     value: "bargainingUnitSize-desc",
@@ -55,7 +55,7 @@ type Props = {
 export default function ResultListControls({
   nResults,
   hasQuery,
-  sortOptions = outcomeSortOptions,
+  sortOptions = recognitionSortOptions,
   defaultSortLabel = "Last updated (newest to oldest)",
   children,
 }: Props) {

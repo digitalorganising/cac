@@ -35,16 +35,12 @@ resource "vercel_project_environment_variable" "cac_webapp_opensearch_credential
   sensitive  = false
 }
 
-resource "vercel_project_environment_variable" "cac_webapp_outcomes_index" {
+resource "vercel_project_environment_variable" "cac_webapp_recognition_index" {
   project_id = vercel_project.cac_webapp.id
-  key        = "OUTCOMES_INDEX"
-  value      = "outcomes-indexed"
+  key        = "RECOGNITION_INDEX"
+  value      = "recognition-indexed-1012"
   target     = local.vercel_envs
   sensitive  = false
-
-  lifecycle {
-    ignore_changes = [value]
-  }
 }
 
 resource "vercel_project_environment_variable" "cac_webapp_access_index" {

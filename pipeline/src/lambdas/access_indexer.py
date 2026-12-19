@@ -18,7 +18,7 @@ async def process_event(event: RefEvent):
     )
     outcome = merge_decisions(decisions)
     if outcome is None:
-        print(f"No access case for {reference!r} (ref {decision_ref.id!r})")
+        print(f"No access outcome for {reference!r} (ref {decision_ref.id!r})")
         return None
 
     return await map_doc(

@@ -1,4 +1,4 @@
-import { CompanySubtype, OutcomeCompany } from "@/lib/types";
+import { CompanySubtype, RecognitionCompany } from "@/lib/types";
 
 export const COMPANY_SUBTYPE_LABELS: Record<CompanySubtype, string> = {
   LocalAuthority: "Local authority",
@@ -14,14 +14,16 @@ export const COMPANY_SUBTYPE_LABELS: Record<CompanySubtype, string> = {
 export const getSubtypeLabel = (subtype: CompanySubtype): string =>
   COMPANY_SUBTYPE_LABELS[subtype];
 
-export const getEntityTypeLabel = (company: OutcomeCompany): string => {
+export const getEntityTypeLabel = (company: RecognitionCompany): string => {
   if (company.type === "identified") {
     return "Company";
   }
   return company.subtype ? getSubtypeLabel(company.subtype) : "Unknown";
 };
 
-export const getCompanyTypeFilterValue = (company: OutcomeCompany): string => {
+export const getCompanyTypeFilterValue = (
+  company: RecognitionCompany,
+): string => {
   if (company.type === "identified") {
     return "identified";
   }

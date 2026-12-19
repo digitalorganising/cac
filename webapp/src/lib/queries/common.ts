@@ -3,8 +3,17 @@ import "server-only";
 import { SortKey, SortOrder } from "../search-params";
 import { getClient } from "./client";
 
-export const outcomesIndex = process.env.OUTCOMES_INDEX!;
-export const accessIndex = process.env.ACCESS_INDEX!;
+// An unset index would make OpenSearch search every index, so fail loudly instead
+const requiredEnv = (name: string): string => {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing required environment variable ${name}`);
+  }
+  return value;
+};
+
+export const recognitionIndex = requiredEnv("RECOGNITION_INDEX");
+export const accessIndex = requiredEnv("ACCESS_INDEX");
 
 export type PaginationOptions = {
   from: number;
@@ -214,7 +223,7 @@ export const getQuery = ({ query }: QueryOptions) =>
 
 type QueryContainer = OpenSearchTypes.Common_QueryDsl.QueryContainer;
 
-export type SearchCasesRequest = {
+export type SearchOutcomesRequest = {
   index: string;
   from: number;
   size: number;
@@ -229,8 +238,8 @@ export type SearchCasesRequest = {
  * Runs a paginated search against an indexed-cases index and returns each hit's `display`.
  * Shared by every case type; callers choose the index, filters and sort.
  */
-export const searchCases = async <T>(
-  { index, from, size, should, filter, sort, label }: SearchCasesRequest,
+export const searchOutcomes = async <T>(
+  { index, from, size, should, filter, sort, label }: SearchOutcomesRequest,
   debug = false,
 ): Promise<{ size: number; docs: T[] }> => {
   const client = await getClient();

@@ -4,17 +4,17 @@ import {
   accessUrl,
   addParamValue,
 } from "@/lib/search-params";
-import { AccessCase } from "@/lib/types";
+import { AccessOutcome } from "@/lib/types";
 import {
-  CaseCard,
-  CaseDetails,
   FilterLink,
+  OutcomeCard,
+  OutcomeDetails,
   StateBadge,
   UnionLinks,
-} from "./CaseCard";
+} from "./OutcomeCard";
 
 type Props = {
-  accessCase: AccessCase;
+  accessCase: AccessOutcome;
   showDebugView?: boolean;
 };
 
@@ -24,7 +24,7 @@ export default function AccessCard({
 }: Props) {
   const params = accessSearchParamsCache.all();
   return (
-    <CaseCard
+    <OutcomeCard
       title={accessCase.title}
       titleHref={accessUrl({ reference: accessCase.reference })}
       cacUrl={accessCase.cacUrl}
@@ -34,7 +34,7 @@ export default function AccessCard({
       events={accessCase.events}
       debugData={showDebugView ? accessCase : undefined}
       details={
-        <CaseDetails className="md:w-1/2">
+        <OutcomeDetails className="md:w-1/2">
           <dt>Status</dt>
           <dd className="whitespace-nowrap">
             <StateBadge state={getAccessState()} />
@@ -64,7 +64,7 @@ export default function AccessCard({
               {accessCase.parties.employer}
             </FilterLink>
           </dd>
-        </CaseDetails>
+        </OutcomeDetails>
       }
     />
   );

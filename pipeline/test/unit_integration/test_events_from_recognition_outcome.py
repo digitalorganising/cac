@@ -4,7 +4,10 @@ from datetime import datetime
 from pipeline.transforms.events import events_from_outcome
 from pipeline.transforms.model import EventType
 from pipeline.transforms.document_classifier import DocumentType
-from pipeline.types.outcome import Outcome, OutcomeEntities
+from pipeline.types.recognition_outcome import (
+    RecognitionOutcome,
+    RecognitionOutcomeEntities,
+)
 from baml_client import types as baml_types
 
 
@@ -16,7 +19,7 @@ def create_outcome(
     outcome_url: str = None,
     outcome_title: str = None,
 ):
-    """Helper function to create Outcome objects with required fields"""
+    """Helper function to create RecognitionOutcome objects with required fields"""
     if outcome_url is None:
         outcome_url = f"https://example.com/outcome/{id}"
     if outcome_title is None:
@@ -28,14 +31,14 @@ def create_outcome(
         if url is not None:  # Only include non-None URLs
             documents[doc_type] = "test"
 
-    return Outcome(
+    return RecognitionOutcome(
         id=id,
         last_updated=last_updated,
         outcome_url=outcome_url,
         outcome_title=outcome_title,
         documents=documents,
         document_urls=document_urls,
-        entities=OutcomeEntities(),
+        entities=RecognitionOutcomeEntities(),
         extracted_data=extracted_data,
     )
 
@@ -743,15 +746,15 @@ def test_events_from_outcome_empty_extracted_data():
 
 def test_events_from_outcome_none_extracted_data():
     """Test events_from_outcome with None extracted_data"""
-    # For None extracted_data, we need to create the Outcome manually
-    outcome = Outcome(
+    # For None extracted_data, we need to create the RecognitionOutcome manually
+    outcome = RecognitionOutcome(
         id="TUR1/3333(2024)",
         last_updated="2024-01-15T10:30:00Z",
         outcome_url="https://example.com/outcome/TUR1/3333(2024)",
         outcome_title="Test Outcome TUR1/3333(2024)",
         documents={},
         document_urls={},
-        entities=OutcomeEntities(),
+        entities=RecognitionOutcomeEntities(),
         extracted_data={},  # Empty extracted data
     )
 

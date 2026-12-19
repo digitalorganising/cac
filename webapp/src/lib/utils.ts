@@ -2,7 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { SingleKeyObject } from "type-fest";
 import { StateCategory } from "@/components/timeline/types";
-import { OutcomeState } from "./types";
+import { RecognitionState } from "./types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -38,7 +38,7 @@ export function hasDeepProperty<V, O extends object>(
 export const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(value, max));
 export function getStateCategory(
-  state: OutcomeState | string,
+  state: RecognitionState | string,
 ): StateCategory | null {
   const stateValue = typeof state === "string" ? state : state.value;
 

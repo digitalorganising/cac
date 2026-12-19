@@ -4,7 +4,7 @@ import "server-only";
 import { StateCategory } from "@/components/timeline/types";
 import { getStateCategory } from "../utils";
 import { getClient } from "./client";
-import { FilterOptions, getFilters, outcomesIndex } from "./common";
+import { FilterOptions, getFilters, recognitionIndex } from "./common";
 import { getFacetProps } from "./facets";
 
 /** OpenSearch SDK bucket types omit nested sub-aggregations — extend when parsing. */
@@ -817,25 +817,25 @@ export async function getAllDashboardData(
 
   // Build msearch body: alternating index and query pairs
   const msearchBody = [
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createCategoryCountsRequest(), normalizedFilters),
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createApplicationsPerUnionRequest(), normalizedFilters),
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createBargainingUnitSizesRequest(), normalizedFilters),
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createTimeToAcceptanceRequest(), normalizedFilters),
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createTimeToConclusionRequest(), normalizedFilters),
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createBargainingUnitSizeVsTurnoutRequest(), normalizedFilters),
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createAverageDurationsRequest(), normalizedFilters),
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createApplicationsReceivedPerMonthRequest(), normalizedFilters),
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createTopIndustrialSectionsRequest(), normalizedFilters),
-    { index: outcomesIndex },
+    { index: recognitionIndex },
     withFilters(createRecognitionToMethodAgreedRequest(), normalizedFilters),
   ];
 

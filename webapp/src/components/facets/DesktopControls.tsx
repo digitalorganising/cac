@@ -3,7 +3,11 @@ import {
   ChevronDownIcon,
   ClockIcon,
 } from "@radix-ui/react-icons";
-import { Facets, companyMultiSelectFacetNames, coreMultiSelectFacetNames } from "@/lib/queries/facets";
+import {
+  RecognitionFacets,
+  recognitionCompanyMultiSelectFacetNames,
+  recognitionCoreMultiSelectFacetNames,
+} from "@/lib/queries/recognition";
 import { DateRange } from "../ui/date-range";
 import { InputTriggerButton } from "../ui/input-trigger-button";
 import { BargainingUnitSizeSelect } from "./BargainingUnitSizeSelect";
@@ -39,10 +43,12 @@ export function DesktopControlsFallback() {
 export default async function DesktopControls({
   facetsPromise,
 }: {
-  facetsPromise: Promise<Facets>;
+  facetsPromise: Promise<RecognitionFacets>;
 }) {
   const facets = await facetsPromise;
-  const renderMultiSelect = (names: readonly (keyof Facets["multiSelect"])[]) =>
+  const renderMultiSelect = (
+    names: readonly (keyof RecognitionFacets["multiSelect"])[],
+  ) =>
     names.map((name) => (
       <MultiSelectDesktop
         key={name}
@@ -58,7 +64,7 @@ export default async function DesktopControls({
 
   return (
     <>
-      {renderMultiSelect(coreMultiSelectFacetNames)}
+      {renderMultiSelect(recognitionCoreMultiSelectFacetNames)}
       <EventDateSelect />
       <BargainingUnitSizeSelect
         bins={facets.histogram["bargainingUnit.size"].map(
@@ -69,7 +75,7 @@ export default async function DesktopControls({
         )}
       />
       <DurationSelect />
-      {renderMultiSelect(companyMultiSelectFacetNames)}
+      {renderMultiSelect(recognitionCompanyMultiSelectFacetNames)}
     </>
   );
 }

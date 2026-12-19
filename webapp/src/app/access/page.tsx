@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SearchParams } from "nuqs/server";
-import AccessCard from "@/components/case-card/AccessCard";
 import { AccessFacetingControls } from "@/components/facets";
+import AccessCard from "@/components/outcome-card/AccessCard";
 import OutcomePagination from "@/components/search/OutcomePagination";
 import ResultListControls, {
   SortOption,
@@ -9,14 +9,14 @@ import ResultListControls, {
 import {
   ACCESS_PAGE_SIZE,
   accessParamsToOptions,
-  getAccessCases,
+  getAccessOutcomes,
 } from "@/lib/queries/access";
 import {
   AccessSearchParams,
   accessSearchParamsCache,
   accessUrl,
 } from "@/lib/search-params";
-import { AccessCase } from "@/lib/types";
+import { AccessOutcome } from "@/lib/types";
 
 const sortOptions: (SortOption & {
   value: AccessSearchParams["sort"];
@@ -40,7 +40,7 @@ export async function generateMetadata({
   const params = await accessSearchParamsCache.parse(searchParams);
   if (params.reference) {
     const options = accessParamsToOptions(ACCESS_PAGE_SIZE, params);
-    const cases = await getAccessCases(options, params.debug);
+    const cases = await getAccessOutcomes(options, params.debug);
     if (cases.size === 1) {
       return {
         title: cases.docs[0].title,
@@ -58,7 +58,7 @@ export default async function Access({
 }) {
   const params = await accessSearchParamsCache.parse(searchParams);
   const options = accessParamsToOptions(ACCESS_PAGE_SIZE, params);
-  const cases = getAccessCases(options, params.debug);
+  const cases = getAccessOutcomes(options, params.debug);
   return (
     <>
       <AccessFacetingControls options={options} />
@@ -78,7 +78,7 @@ async function AccessResults({
   page,
   debug,
 }: {
-  cases: Promise<{ size: number; docs: AccessCase[] }>;
+  cases: Promise<{ size: number; docs: AccessOutcome[] }>;
   hasQuery: boolean;
   page: number;
   debug: boolean;

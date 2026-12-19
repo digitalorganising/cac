@@ -1,10 +1,10 @@
-import { AppSearchParams, SortKey, SortOrder } from "../search-params";
-import { GetOutcomesOptions } from "./outcomes";
+import { RecognitionSearchParams, SortKey, SortOrder } from "../search-params";
+import { GetRecognitionOutcomesOptions } from "./recognition";
 
-export const appSearchParamsToOutcomesOptions = (
+export const recognitionParamsToOptions = (
   pageSize: number,
-  params: AppSearchParams,
-): GetOutcomesOptions => {
+  params: RecognitionSearchParams,
+): GetRecognitionOutcomesOptions => {
   const [sortKey, sortOrder]: [SortKey | undefined, SortOrder | undefined] =
     (params.sort?.split("-") as [SortKey, SortOrder]) ?? [undefined, undefined];
   return {

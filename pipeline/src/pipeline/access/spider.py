@@ -26,7 +26,7 @@ class AccessOpensearchPipeline(OpensearchPipeline):
 class AccessSpider(scrapy.Spider):
     """Scrapes the "Right of Access" sections of the yearly CAC outcome collections.
 
-    Settings: ACCESS.LAST_EVENT (ISO datetime string) — only cases whose
+    Settings: ACCESS.LAST_EVENT (ISO datetime string) — only access outcomes whose
     collection list date is on or after it are fetched.
     """
 

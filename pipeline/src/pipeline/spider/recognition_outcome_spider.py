@@ -15,7 +15,7 @@ from ..types.decisions import DecisionRaw
 from . import govuk
 
 
-class CacOutcomeOpensearchPipeline(OpensearchPipeline):
+class RecognitionOutcomeOpensearchPipeline(OpensearchPipeline):
     async def skip_item(self, item):
         match ItemAdapter(item)["document_type"]:
             case DocumentType.derecognition_decision:
@@ -32,7 +32,7 @@ class CacOutcomeOpensearchPipeline(OpensearchPipeline):
         return model.model_dump(by_alias=True)
 
 
-class CacOutcomeSpider(scrapy.Spider, ABC):
+class RecognitionOutcomeSpider(scrapy.Spider, ABC):
     outcome_url_prefix = govuk.OUTCOME_URL_PREFIX
     list_url_prefix = govuk.COLLECTION_URL_PREFIX
 

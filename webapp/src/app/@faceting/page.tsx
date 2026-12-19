@@ -1,15 +1,15 @@
 import { SearchParams } from "nuqs/server";
-import { FacetingControls } from "@/components/facets";
-import { PAGE_SIZE } from "@/lib/queries/outcomes";
-import { appSearchParamsToOutcomesOptions } from "@/lib/queries/util";
-import { appSearchParamsCache } from "@/lib/search-params";
+import { RecognitionFacetingControls } from "@/components/facets";
+import { RECOGNITION_PAGE_SIZE } from "@/lib/queries/recognition";
+import { recognitionParamsToOptions } from "@/lib/queries/util";
+import { recognitionSearchParamsCache } from "@/lib/search-params";
 
 export default async function DefaultFaceting({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const params = await appSearchParamsCache.parse(searchParams);
-  const options = appSearchParamsToOutcomesOptions(PAGE_SIZE, params);
-  return <FacetingControls options={options} />;
+  const params = await recognitionSearchParamsCache.parse(searchParams);
+  const options = recognitionParamsToOptions(RECOGNITION_PAGE_SIZE, params);
+  return <RecognitionFacetingControls options={options} />;
 }

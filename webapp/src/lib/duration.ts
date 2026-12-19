@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { OutcomeKeyDates } from "@/lib/types";
+import { RecognitionKeyDates } from "@/lib/types";
 
 export function pluralize(singular: string, quantity: number): string {
   return quantity === 1 ? singular : `${singular}s`;
@@ -16,7 +16,7 @@ export function formatSecondsDuration(seconds: number): string {
 export function formatDuration({
   outcomeConcluded,
   applicationReceived,
-}: OutcomeKeyDates): string {
+}: RecognitionKeyDates): string {
   const start = dayjs(applicationReceived);
   const end = dayjs(outcomeConcluded ?? undefined);
 

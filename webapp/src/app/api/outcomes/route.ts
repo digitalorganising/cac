@@ -1,15 +1,15 @@
 import { NextRequest } from "next/server";
 import { createLoader } from "nuqs/server";
-import { getOutcomes } from "@/lib/queries/outcomes";
-import { appSearchParamsToOutcomesOptions } from "@/lib/queries/util";
-import { appSearchParamsParser } from "@/lib/search-params";
+import { getRecognitionOutcomes } from "@/lib/queries/recognition";
+import { recognitionParamsToOptions } from "@/lib/queries/util";
+import { recognitionSearchParamsParser } from "@/lib/search-params";
 
-const loadParams = createLoader(appSearchParamsParser);
+const loadParams = createLoader(recognitionSearchParamsParser);
 
 export async function GET(request: NextRequest) {
   const searchParams = loadParams(request.nextUrl.searchParams);
-  const options = appSearchParamsToOutcomesOptions(15, searchParams);
-  const outcomes = await getOutcomes(options, searchParams.debug);
+  const options = recognitionParamsToOptions(15, searchParams);
+  const outcomes = await getRecognitionOutcomes(options, searchParams.debug);
 
   const currentPage = searchParams.page || 1;
   const totalPages = Math.ceil(outcomes.size / 15);

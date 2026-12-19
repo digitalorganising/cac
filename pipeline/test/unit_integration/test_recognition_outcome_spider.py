@@ -1,14 +1,16 @@
 from scrapy import Request
 
 from pipeline import london_date
-from pipeline.spider.updated_outcomes import UpdatedOutcomesSpider
+from pipeline.spider.updated_recognition_outcomes import (
+    UpdatedRecognitionOutcomesSpider,
+)
 from pipeline.types.documents import DocumentType
 
 RECOGNITION_CASE_URL = "https://www.gov.uk/government/publications/cac-outcome-unite-the-union-natures-grub-limited"
 
 
 def test_recognition_list_ignores_access(govuk_page):
-    spider = UpdatedOutcomesSpider()
+    spider = UpdatedRecognitionOutcomesSpider()
     response = govuk_page("cac-outcomes-2026.html")
     results = list(
         spider.updated_outcomes_from_list(
@@ -23,7 +25,7 @@ def test_recognition_list_ignores_access(govuk_page):
 
 
 def test_recognition_case_page_items(govuk_page):
-    spider = UpdatedOutcomesSpider()
+    spider = UpdatedRecognitionOutcomesSpider()
     response = govuk_page("recognition-case.html")
     results = list(spider.parse(response))
     assert len(results) == 3
@@ -41,7 +43,7 @@ def test_recognition_case_page_items(govuk_page):
 
 
 def test_recognition_document_parse(govuk_page):
-    spider = UpdatedOutcomesSpider()
+    spider = UpdatedRecognitionOutcomesSpider()
     response = govuk_page("rta-application-progress.html")
     results = list(
         spider.parse(

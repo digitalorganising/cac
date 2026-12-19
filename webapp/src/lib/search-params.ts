@@ -11,7 +11,7 @@ import {
   parseAsString,
   parseAsStringLiteral,
 } from "nuqs/server";
-import { eventTypes, outcomeStates } from "./types";
+import { recognitionEventTypes, recognitionStates } from "./types";
 
 // Shared parser definitions: every case type's params are built from these.
 
@@ -64,19 +64,21 @@ const sharedParsers = {
   debug: parseAsBoolean.withDefault(false),
 };
 
-export const appSearchParamsParser = {
+export const recognitionSearchParamsParser = {
   query: sharedParsers.query,
   page: sharedParsers.page,
   sort: parseAsStringLiteral(sortPermutations).withDefault("relevance-desc"),
   "parties.unions": sharedParsers["parties.unions"],
   "parties.employer": sharedParsers["parties.employer"],
   reference: sharedParsers.reference,
-  state: parseAsUniqueArrayOf(parseAsStringLiteral(outcomeStates)),
+  state: parseAsUniqueArrayOf(parseAsStringLiteral(recognitionStates)),
   "bargainingUnit.size.from": parseAsInteger,
   "bargainingUnit.size.to": parseAsInteger,
   "durations.overall.from": parseAsInteger,
   "durations.overall.to": parseAsInteger,
-  "events.type": parseAsUniqueArrayOf(parseAsStringLiteral(eventTypes)),
+  "events.type": parseAsUniqueArrayOf(
+    parseAsStringLiteral(recognitionEventTypes),
+  ),
   "company.type": parseAsUniqueArrayOf(parseAsString),
   "company.sics.section": parseAsUniqueArrayOf(parseAsString),
   "company.sics.code": parseAsUniqueArrayOf(parseAsString),
@@ -85,19 +87,21 @@ export const appSearchParamsParser = {
   debug: sharedParsers.debug,
 };
 
-export const appSearchParamsCache = createSearchParamsCache(
-  appSearchParamsParser,
+export const recognitionSearchParamsCache = createSearchParamsCache(
+  recognitionSearchParamsParser,
 );
 
-export const appSearchParamsSerializer = createSerializer(
-  appSearchParamsParser,
+export const recognitionSearchParamsSerializer = createSerializer(
+  recognitionSearchParamsParser,
 );
 
-export type AppSearchParams = inferParserType<typeof appSearchParamsParser>;
+export type RecognitionSearchParams = inferParserType<
+  typeof recognitionSearchParamsParser
+>;
 
 /** Builds a URL for the recognition outcomes search page. */
-export const appUrl = (values: Partial<AppSearchParams>) =>
-  appSearchParamsSerializer("/", values);
+export const recognitionUrl = (values: Partial<RecognitionSearchParams>) =>
+  recognitionSearchParamsSerializer("/", values);
 
 // Access cases (/access). Sort keys are a subset of the recognition ones, so the
 // shared client-side query state hooks accept them.

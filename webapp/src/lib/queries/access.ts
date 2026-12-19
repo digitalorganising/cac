@@ -5,7 +5,7 @@ import {
   SortOrder,
   accessSortKeys,
 } from "../search-params";
-import { AccessCase } from "../types";
+import { AccessOutcome } from "../types";
 import { getClient } from "./client";
 import {
   FilterOptions,
@@ -14,7 +14,7 @@ import {
   accessIndex,
   getFilters,
   getQuery,
-  searchCases,
+  searchOutcomes,
 } from "./common";
 import { Bucket, facetAgg, normalizeBuckets } from "./facets";
 
@@ -26,7 +26,7 @@ export type AccessFilterOptions = Pick<
 
 export type AccessSortKey = (typeof accessSortKeys)[number];
 
-export type GetAccessCasesOptions = PaginationOptions &
+export type GetAccessOutcomesOptions = PaginationOptions &
   QueryOptions &
   AccessFilterOptions & {
     sortKey?: AccessSortKey;
@@ -38,7 +38,7 @@ export const ACCESS_PAGE_SIZE = 15;
 export const accessParamsToOptions = (
   pageSize: number,
   params: AccessSearchParams,
-): GetAccessCasesOptions => {
+): GetAccessOutcomesOptions => {
   const [sortKey, sortOrder] = params.sort.split("-") as [
     AccessSortKey,
     SortOrder,
@@ -72,14 +72,14 @@ const getSort = (sortKey?: AccessSortKey, sortOrder?: SortOrder) => {
   ];
 };
 
-export const getAccessCases = async (
-  { from, size, sortKey, sortOrder, ...queryOptions }: GetAccessCasesOptions,
+export const getAccessOutcomes = async (
+  { from, size, sortKey, sortOrder, ...queryOptions }: GetAccessOutcomesOptions,
   debug = false,
-): Promise<{ size: number; docs: AccessCase[] }> => {
+): Promise<{ size: number; docs: AccessOutcome[] }> => {
   "use cache";
   cacheLife("hours");
 
-  return searchCases<AccessCase>(
+  return searchOutcomes<AccessOutcome>(
     {
       index: accessIndex,
       from,

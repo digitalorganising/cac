@@ -5,7 +5,7 @@ from company_disambiguator.model import DisambiguatedCompany
 from .events import EventsBuilder, events_from_outcome
 from .model import EventType, OutcomeState
 from .known_bad_data import override_reference
-from ..types.outcome import Outcome
+from ..types.recognition_outcome import RecognitionOutcome
 from ..types.documents import DocumentType
 
 
@@ -29,7 +29,7 @@ def get_parties(outcome_title: str):
     return {"unions": union.split(", "), "employer": employer}
 
 
-def get_bargaining_unit(outcome: Outcome):
+def get_bargaining_unit(outcome: RecognitionOutcome):
     data = outcome.extracted_data
     if DocumentType.acceptance_decision not in data:
         return None
@@ -42,7 +42,9 @@ def get_bargaining_unit(outcome: Outcome):
         "membership": (
             abu.membership
             if abu.membership is not None
-            else abu.claimed_membership if abu.claimed_membership is not None else None
+            else abu.claimed_membership
+            if abu.claimed_membership is not None
+            else None
         ),
         "description": abu.description,
         "petitionSignatures": ad.petition_signatures,
@@ -68,7 +70,9 @@ def get_bargaining_unit(outcome: Outcome):
         result["membership"] = (
             nbu.membership
             if nbu.membership is not None
-            else nbu.claimed_membership if nbu.claimed_membership is not None else None
+            else nbu.claimed_membership
+            if nbu.claimed_membership is not None
+            else None
         )
 
     if nbu.locations is not None:
@@ -117,7 +121,7 @@ def get_key_dates(events: EventsBuilder):
     }
 
 
-def get_ballot_result(outcome: Outcome):
+def get_ballot_result(outcome: RecognitionOutcome):
     d = outcome.extracted_data.get(DocumentType.recognition_decision, None)
     if d:
         if d.ballot:
@@ -155,7 +159,7 @@ def get_ballot_result(outcome: Outcome):
     return None
 
 
-def get_durations(key_dates, outcome: Outcome):
+def get_durations(key_dates, outcome: RecognitionOutcome):
     application_received = key_dates["applicationReceived"]
     outcome_concluded = key_dates["outcomeConcluded"]
     acceptance_decided = key_dates["acceptanceDecided"]
@@ -239,7 +243,7 @@ def flatten_facets(facets):
     return flat
 
 
-def transform_for_index(outcome: Outcome):
+def transform_for_index(outcome: RecognitionOutcome):
     parties = get_parties(outcome.outcome_title)
     events = events_from_outcome(outcome)
     key_dates = get_key_dates(events)

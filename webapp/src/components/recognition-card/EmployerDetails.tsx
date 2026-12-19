@@ -6,16 +6,16 @@ import {
   getEntityTypeLabel,
 } from "@/lib/company";
 import {
-  type AppSearchParams,
+  type RecognitionSearchParams,
   addParamValue,
-  appSearchParamsCache,
-  appSearchParamsSerializer,
+  recognitionSearchParamsCache,
+  recognitionSearchParamsSerializer,
 } from "@/lib/search-params";
-import { Outcome, OutcomeCompanySic } from "@/lib/types";
+import { RecognitionCompanySic, RecognitionOutcome } from "@/lib/types";
 
 type Props = {
-  employer: Outcome["parties"]["employer"];
-  company?: Outcome["company"];
+  employer: RecognitionOutcome["parties"]["employer"];
+  company?: RecognitionOutcome["company"];
 };
 
 const typeBadgeClass = "rounded-md px-2.5 py-0.5 inline-block bg-slate-200";
@@ -36,9 +36,9 @@ const descriptionItemClass =
   "flex gap-x-1.5 leading-snug before:content-['–'] before:text-slate-400 before:shrink-0";
 
 const groupSicsBySection = (
-  sics: OutcomeCompanySic[],
-): [string, OutcomeCompanySic[]][] => {
-  const groups = new Map<string, OutcomeCompanySic[]>();
+  sics: RecognitionCompanySic[],
+): [string, RecognitionCompanySic[]][] => {
+  const groups = new Map<string, RecognitionCompanySic[]>();
   for (const sic of sics) {
     const existing = groups.get(sic.section) ?? [];
     existing.push(sic);
@@ -48,17 +48,17 @@ const groupSicsBySection = (
 };
 
 const filterHref = (
-  params: AppSearchParams,
-  key: keyof AppSearchParams,
+  params: RecognitionSearchParams,
+  key: keyof RecognitionSearchParams,
   value: string,
-) => appSearchParamsSerializer(addParamValue(params, key, value));
+) => recognitionSearchParamsSerializer(addParamValue(params, key, value));
 
 const NatureOfBusiness = ({
   sics,
   params,
 }: {
-  sics: OutcomeCompanySic[];
-  params: AppSearchParams;
+  sics: RecognitionCompanySic[];
+  params: RecognitionSearchParams;
 }) => {
   if (sics.length === 0) {
     return null;
@@ -96,7 +96,7 @@ const NatureOfBusiness = ({
 };
 
 const EmployerDetails = ({ employer, company }: Props) => {
-  const params = appSearchParamsCache.all();
+  const params = recognitionSearchParamsCache.all();
   const employerFilterHref = filterHref(params, "parties.employer", employer);
 
   if (!company) {

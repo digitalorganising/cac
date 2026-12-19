@@ -1,17 +1,17 @@
 #!/usr/bin/env -S uv run python
 """
-Build a Step Functions ScraperEvent JSON for re-indexing pipeline outcomes.
+Build a Step Functions RecognitionScraperEvent JSON for re-indexing recognition outcomes.
 
-Queries outcomes-indexed (by default outcomes-indexed-1012), resolves matching
-outcome references to raw decision document IDs in outcomes-raw, and prints a
+Queries recognition-indexed (by default recognition-indexed-1012), resolves matching
+outcome references to raw decision document IDs in recognition-raw, and prints a
 JSON payload suitable for pasting into the AWS Step Functions console.
 
 Example:
 
-  uv run python scripts/reindex_outcomes.py \\
+  uv run python scripts/reindex_recognition.py \\
     '{"query":{"term":{"filter.state":"ballot_held"}}}'
 
-  uv run python scripts/reindex_outcomes.py \\
+  uv run python scripts/reindex_recognition.py \\
   '{"query":{"match_all":{}}}' --document-type method_agreed
 """
 
@@ -31,12 +31,12 @@ REFERENCE_BATCH_SIZE = 500
 
 
 async def collect_outcome_references(
-    client, outcomes_index: str, query: dict
+    client, recognition_index: str, query: dict
 ) -> list[str]:
     references: list[str] = []
     async for doc in helpers.async_scan(
         client,
-        index=outcomes_index,
+        index=recognition_index,
         query=query,
         _source=False,
     ):
@@ -98,24 +98,24 @@ def warn_if_payload_too_large(payload: str) -> None:
 
 async def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Print a ScraperEvent JSON for pipeline re-indexing."
+        description="Print a RecognitionScraperEvent JSON for recognition re-indexing."
     )
     parser.add_argument(
         "query",
-        help="Elasticsearch query against outcomes-indexed (JSON or query_string)",
+        help="Elasticsearch query against recognition-indexed (JSON or query_string)",
     )
     parser.add_argument(
         "--index-suffix",
         default="1012",
-        help="Index suffix for outcomes-indexed / outcomes-raw (default: 1012)",
+        help="Index suffix for recognition-indexed / recognition-raw (default: 1012)",
     )
     parser.add_argument(
-        "--outcomes-index",
-        help="Override outcomes-indexed index name (default: outcomes-indexed-<suffix>)",
+        "--recognition-index",
+        help="Override recognition-indexed index name (default: recognition-indexed-<suffix>)",
     )
     parser.add_argument(
         "--raw-index",
-        help="Override outcomes-raw index name (default: outcomes-raw-<suffix>)",
+        help="Override recognition-raw index name (default: recognition-raw-<suffix>)",
     )
     parser.add_argument(
         "--no-augment",
@@ -136,12 +136,12 @@ async def main() -> None:
     args = parser.parse_args()
 
     query = parse_es_query(args.query)
-    outcomes_index = args.outcomes_index or index_name(
-        "outcomes-indexed", args.index_suffix
+    recognition_index = args.recognition_index or index_name(
+        "recognition-indexed", args.index_suffix
     )
-    raw_index = args.raw_index or index_name("outcomes-raw", args.index_suffix)
+    raw_index = args.raw_index or index_name("recognition-raw", args.index_suffix)
 
-    session = get_boto_session(role_session_name="reindex-outcomes")
+    session = get_boto_session(role_session_name="reindex-recognition")
     endpoint, auth = get_opensearch_config(session)
     client = create_client(
         cluster_host=endpoint,
@@ -150,8 +150,8 @@ async def main() -> None:
     )
 
     try:
-        print(f"Querying {outcomes_index}…", file=sys.stderr)
-        references = await collect_outcome_references(client, outcomes_index, query)
+        print(f"Querying {recognition_index}…", file=sys.stderr)
+        references = await collect_outcome_references(client, recognition_index, query)
         print(f"Matched {len(references)} outcome(s).", file=sys.stderr)
 
         if not references:
@@ -173,7 +173,11 @@ async def main() -> None:
             print(
                 "No raw decision documents found for matched outcomes. "
                 "Check --index-suffix / index overrides"
-                + (f" / --document-type {args.document_type}." if args.document_type else "."),
+                + (
+                    f" / --document-type {args.document_type}."
+                    if args.document_type
+                    else "."
+                ),
                 file=sys.stderr,
             )
             sys.exit(1)
