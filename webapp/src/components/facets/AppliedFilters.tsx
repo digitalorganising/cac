@@ -4,12 +4,12 @@ import React from "react";
 import { Entries } from "type-fest";
 import { formatSecondsDuration } from "@/lib/duration";
 import { Bucket } from "@/lib/queries/facets";
-import { AppSearchParams, deleteParamValue } from "@/lib/search-params";
+import { RecognitionSearchParams, deleteParamValue } from "@/lib/search-params";
 import { filterLabels, humanizeDate } from "./common";
 
 type FilterValue = string | Date | number;
 
-export type FilterEntries<P extends object = AppSearchParams> = Record<
+export type FilterEntries<P extends object = RecognitionSearchParams> = Record<
   keyof P,
   { value: FilterValue; label?: string }[]
 >;
@@ -82,7 +82,7 @@ export default function AppliedFilters<P extends object>({
               key={`filter-${key}-${value}`}
               href={url(
                 deleteParamValue(
-                  params as AppSearchParams,
+                  params as RecognitionSearchParams,
                   key,
                   value as never,
                 ) as Partial<P>,

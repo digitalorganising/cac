@@ -5,7 +5,7 @@ from typing import Optional, Union
 
 from baml_client import types as baml_types
 from ..types.documents import DocumentType
-from ..types.outcome import ExtractedData
+from ..types.recognition_outcome import ExtractedData
 from .model import Event, EventType
 
 

@@ -11,7 +11,7 @@ def _event_date(events: list[dict], event_type: AccessEventType) -> str | None:
 
 
 def transform_for_index(outcome: AccessOutcome) -> dict:
-    """Build the access-indexed document for one case."""
+    """Build the access-indexed document for one access outcome."""
     parties = get_parties(outcome.outcome_title)
     events = [
         e.model_dump(by_alias=True, mode="json") for e in events_from_outcome(outcome)

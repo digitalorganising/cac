@@ -72,9 +72,9 @@ data "aws_iam_policy_document" "lambda_update" {
       "lambda:UpdateFunctionCode"
     ]
     resources = [
-      module.scraper.function.arn,
-      module.augmenter.function.arn,
-      module.indexer.function.arn,
+      module.recognition_scraper.function.arn,
+      module.recognition_augmenter.function.arn,
+      module.recognition_indexer.function.arn,
       module.company_disambiguator.function.arn,
       module.access_scraper.function.arn,
       module.access_augmenter.function.arn,

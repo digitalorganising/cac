@@ -3,11 +3,14 @@
 from datetime import datetime
 
 import httpx
+import pytest
 from dateutil.tz import gettz
 from scrapy.crawler import Crawler
 from scrapy.http import HtmlResponse, Request
 
-from pipeline.spider.updated_outcomes import UpdatedOutcomesSpider
+from pipeline.spider.updated_recognition_outcomes import (
+    UpdatedRecognitionOutcomesSpider,
+)
 
 LIST_URL = "https://www.gov.uk/government/collections/cac-outcomes-2026"
 OUTCOME_PATH = "/government/publications/cac-outcome-union-employer"
@@ -22,9 +25,11 @@ LIST_HTML = f"""<html><body>
 </body></html>"""
 
 
-def make_spider(outcomes_settings: dict) -> UpdatedOutcomesSpider:
-    crawler = Crawler(UpdatedOutcomesSpider, {"OUTCOMES": outcomes_settings})
-    return UpdatedOutcomesSpider.from_crawler(crawler)
+def make_spider(recognition_settings: dict) -> UpdatedRecognitionOutcomesSpider:
+    crawler = Crawler(
+        UpdatedRecognitionOutcomesSpider, {"RECOGNITION": recognition_settings}
+    )
+    return UpdatedRecognitionOutcomesSpider.from_crawler(crawler)
 
 
 def ymd(d):
@@ -59,8 +64,13 @@ def test_start_date_parsed_as_iso():
     assert ymd(spider.start_date) == (2014, 2, 3)
 
 
-def mock_api(monkeypatch, payload):
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
+def mock_api(monkeypatch, payload, status=200, exc=None):
+    def handler(request):
+        if exc is not None:
+            raise exc
+        return httpx.Response(status, json=payload)
+
+    transport = httpx.MockTransport(handler)
     real_client = httpx.AsyncClient
     monkeypatch.setattr(
         httpx,
@@ -91,3 +101,56 @@ async def test_api_unterminated_last_event_parsed_as_iso(monkeypatch):
     spider = make_spider({"API_BASE": "http://api.test"})
     outcomes = [o async for o in spider.get_unterminated_outcomes()]
     assert [ymd(o["lastEvent"]) for o in outcomes] == [(2026, 3, 4)]
+
+
+API_SETTINGS = {"API_BASE": "http://api.test", "START_DATE": "2014-02-03"}
+
+
+@pytest.mark.parametrize("status", [400, 404, 500, 503])
+async def test_last_event_raises_on_http_error(monkeypatch, status):
+    mock_api(monkeypatch, {"error": "x"}, status=status)
+    spider = make_spider(API_SETTINGS)
+    with pytest.raises(httpx.HTTPStatusError):
+        await spider.get_last_event()
+
+
+async def test_last_event_raises_on_timeout(monkeypatch):
+    mock_api(monkeypatch, None, exc=httpx.ReadTimeout("slow"))
+    spider = make_spider(API_SETTINGS)
+    with pytest.raises(httpx.TimeoutException):
+        await spider.get_last_event()
+
+
+async def test_last_event_raises_on_malformed_payload(monkeypatch):
+    mock_api(monkeypatch, {"outcomes": [{"reference": "TUR1/0001(2026)"}]})
+    spider = make_spider(API_SETTINGS)
+    with pytest.raises(KeyError):
+        await spider.get_last_event()
+
+
+async def test_last_event_uses_start_date_when_no_outcomes(monkeypatch):
+    mock_api(monkeypatch, {"outcomes": []})
+    spider = make_spider(API_SETTINGS)
+    assert ymd(await spider.get_last_event()) == (2014, 2, 3)
+
+
+@pytest.mark.parametrize("status", [400, 500])
+async def test_unterminated_raises_on_http_error(monkeypatch, status):
+    mock_api(monkeypatch, {"error": "x"}, status=status)
+    spider = make_spider(API_SETTINGS)
+    with pytest.raises(httpx.HTTPStatusError):
+        [o async for o in spider.get_unterminated_outcomes()]
+
+
+async def test_unterminated_raises_on_timeout(monkeypatch):
+    mock_api(monkeypatch, None, exc=httpx.ReadTimeout("slow"))
+    spider = make_spider(API_SETTINGS)
+    with pytest.raises(httpx.TimeoutException):
+        [o async for o in spider.get_unterminated_outcomes()]
+
+
+async def test_last_event_raises_on_null_outcomes(monkeypatch):
+    mock_api(monkeypatch, {"outcomes": None})
+    spider = make_spider(API_SETTINGS)
+    with pytest.raises(TypeError):
+        await spider.get_last_event()

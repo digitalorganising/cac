@@ -1,4 +1,4 @@
-import { BallotStats, OutcomeBallot } from "@/lib/types";
+import { BallotStats, RecognitionBallot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -103,7 +103,7 @@ export default function BallotResults({
   against,
   spoiled,
   era2025,
-}: OutcomeBallot & { era2025: boolean }) {
+}: RecognitionBallot & { era2025: boolean }) {
   return (
     <div>
       <div

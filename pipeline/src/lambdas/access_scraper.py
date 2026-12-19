@@ -58,7 +58,7 @@ def handler(event, context):
         return do_redrive(scraper_event.redrive, index)
 
     last_event = get_last_event(scraper_event)
-    logging.info(f"Looking for access cases updated since {last_event}")
+    logging.info(f"Looking for access outcomes updated since {last_event}")
     references = []
 
     def add_ref(item):

@@ -51,12 +51,12 @@ def lambda_friendly_run_async(awaitable):
 
 
 PIPELINE_INDEX_PATTERN = re.compile(
-    r"^(?:outcomes|access)-(?:raw|augmented|indexed)(?:-(?P<suffix>.+))?$"
+    r"^(?:recognition|access)-(?:raw|augmented|indexed)(?:-(?P<suffix>.+))?$"
 )
 
 
 def get_index_suffix(index_name):
-    """Suffix of a pipeline index name (e.g. '1012' in 'outcomes-raw-1012'), if any."""
+    """Suffix of a pipeline index name (e.g. '1012' in 'recognition-raw-1012'), if any."""
     match = PIPELINE_INDEX_PATTERN.match(index_name)
     return match.group("suffix") if match else None
 
@@ -76,6 +76,10 @@ class RefEvent(BaseModel):
 
 
 def destination_index(*, source_index, dest_namespace):
+    # An unknown source (e.g. a pre-rename outcomes-* index) would otherwise
+    # write to the unsuffixed namespace silently
+    if not PIPELINE_INDEX_PATTERN.match(source_index):
+        raise ValueError(f"Not a pipeline index: {source_index!r}")
     index_suffix = get_index_suffix(source_index)
     dest_index = f"{dest_namespace}-{index_suffix}" if index_suffix else dest_namespace
     return dest_index

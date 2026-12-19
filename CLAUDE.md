@@ -30,4 +30,4 @@ Webapp (from `webapp/`): `npm run lint` (eslint). A husky pre-commit hook runs p
 
 ## Pipeline scripts
 
-`pipeline/scripts/` holds one-off operational scripts (re-indexing outcomes/companies, importing the withdrawals spreadsheet, Companies House search, event state diagram, UKGWA Part I archive download). `pipeline/README.md` documents downloading the archived Part I CAC site into a WARC and replaying it locally with pywb for scraping.
+`pipeline/scripts/` holds one-off operational scripts (re-indexing recognition outcomes/companies, migrating `outcomes-*` indices to `recognition-*`, importing the withdrawals spreadsheet, Companies House search, event state diagram, UKGWA Part I archive download). `pipeline/README.md` documents downloading the archived Part I CAC site into a WARC and replaying it locally with pywb for scraping.

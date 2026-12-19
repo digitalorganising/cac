@@ -1,4 +1,8 @@
-import { Facets, companyMultiSelectFacetNames, coreMultiSelectFacetNames } from "@/lib/queries/facets";
+import {
+  RecognitionFacets,
+  recognitionCompanyMultiSelectFacetNames,
+  recognitionCoreMultiSelectFacetNames,
+} from "@/lib/queries/recognition";
 import { Accordion } from "../ui/accordion";
 import { BargainingUnitSizeSelectMobile } from "./BargainingUnitSizeSelect";
 import { DurationSelectMobile } from "./DurationSelect";
@@ -9,10 +13,12 @@ import { filterLabels } from "./common";
 export default async function MobileControls({
   facetsPromise,
 }: {
-  facetsPromise: Promise<Facets>;
+  facetsPromise: Promise<RecognitionFacets>;
 }) {
   const facets = await facetsPromise;
-  const renderMultiSelect = (names: readonly (keyof Facets["multiSelect"])[]) =>
+  const renderMultiSelect = (
+    names: readonly (keyof RecognitionFacets["multiSelect"])[],
+  ) =>
     names.map((name) => (
       <MultiSelectMobile
         key={name}
@@ -28,7 +34,7 @@ export default async function MobileControls({
   return (
     <div>
       <Accordion type="multiple">
-        {renderMultiSelect(coreMultiSelectFacetNames)}
+        {renderMultiSelect(recognitionCoreMultiSelectFacetNames)}
         <EventDateSelectMobile />
         <BargainingUnitSizeSelectMobile
           bins={facets.histogram["bargainingUnit.size"].map(
@@ -39,7 +45,7 @@ export default async function MobileControls({
           )}
         />
         <DurationSelectMobile />
-        {renderMultiSelect(companyMultiSelectFacetNames)}
+        {renderMultiSelect(recognitionCompanyMultiSelectFacetNames)}
       </Accordion>
     </div>
   );

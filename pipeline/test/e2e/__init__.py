@@ -17,9 +17,9 @@ from pipeline.access.types import (
 
 
 lambda_ports = {
-    "scraper": 9000,
-    "augmenter": 9001,
-    "indexer": 9002,
+    "recognition_scraper": 9000,
+    "recognition_augmenter": 9001,
+    "recognition_indexer": 9002,
     "company_disambiguator": 9003,
     "access_scraper": 9004,
     "access_augmenter": 9005,
@@ -46,15 +46,15 @@ async def invoke_lambda(lambda_name, event):
 
 
 async def load_docs(opensearch_client, index_name, docs=[]):
-    if index_name.startswith("outcomes-raw"):
+    if index_name.startswith("recognition-raw"):
         mapping = {"dynamic": "strict", "properties": decision_raw_mapping}
     elif (
-        index_name.startswith("outcomes-augmented")
-        or index_name == "application-withdrawals"
+        index_name.startswith("recognition-augmented")
+        or index_name == "recognition-withdrawals"
     ):
         mapping = {"dynamic": "strict", "properties": decision_augmented_mapping}
-    elif index_name.startswith("outcomes-indexed"):
-        mapping = get_mapping_from_path("./index_mappings/outcomes_indexed.json")
+    elif index_name.startswith("recognition-indexed"):
+        mapping = get_mapping_from_path("./index_mappings/recognition_indexed.json")
     elif index_name.startswith("access-raw"):
         mapping = {
             "dynamic": "strict",

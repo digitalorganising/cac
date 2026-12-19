@@ -1,7 +1,14 @@
-from pipeline.decisions_to_outcomes import merge_decisions_to_outcome
+from pipeline.decisions_to_recognition_outcomes import (
+    merge_decisions_to_recognition_outcome,
+)
 from pipeline.services.opensearch_utils import get_mapping_from_path
 from pipeline.transforms import transform_for_index
 from pipeline.transforms.events import InvalidEventError
+from pipeline.recognition_indices import (
+    INDEXED_MAPPING_PATH,
+    INDEXED_NAMESPACE,
+    WITHDRAWALS_INDEX,
+)
 
 from . import RefEvent, client, DocumentRef, lambda_friendly_run_async, map_doc
 
@@ -22,15 +29,15 @@ def reference_from_id(id):
 async def process_event(event: RefEvent):
     decision_ref = event.ref
     outcome_reference = reference_from_id(decision_ref.id)
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         client,
         index=decision_ref.index,
-        non_pipeline_indices={"application-withdrawals"},
+        non_pipeline_indices={WITHDRAWALS_INDEX},
         reference=outcome_reference,
     )
     if outcome is None:
         print(
-            f"No merged outcome for reference {outcome_reference!r} (ref {decision_ref.id!r})"
+            f"No merged recognition outcome for reference {outcome_reference!r} (ref {decision_ref.id!r})"
         )
         return None
 
@@ -43,8 +50,8 @@ async def process_event(event: RefEvent):
         outcome,
         write_ref,
         transform=transform_if_possible,
-        dest_namespace="outcomes-indexed",
-        dest_mapping=get_mapping_from_path("./index_mappings/outcomes_indexed.json"),
+        dest_namespace=INDEXED_NAMESPACE,
+        dest_mapping=get_mapping_from_path(INDEXED_MAPPING_PATH),
     )
 
 

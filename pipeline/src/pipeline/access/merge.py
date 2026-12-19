@@ -5,7 +5,7 @@ from .types import AccessOutcome
 
 
 async def fetch_decisions(client, *, index: str, reference: str) -> list[dict]:
-    """Augmented decisions for one case, in merge order."""
+    """Augmented decisions for one access outcome, in merge order."""
     res = await client.search(
         index=index,
         body={
@@ -51,17 +51,17 @@ def _merge(accumulator: dict, decision: dict) -> dict:
 
 
 def merge_decisions(decisions: list[dict]) -> AccessOutcome | None:
-    """Fold a case's augmented decisions into one outcome; None if incomplete."""
+    """Fold an access outcome's augmented decisions into one document; None if incomplete."""
     if not decisions:
         return None
     merged = {}
     for decision in decisions:
         merged = _merge(merged, decision)
     if merged.get("last_updated") is None:
-        print(f"Incomplete access case missing last_updated: {merged['id']}")
+        print(f"Incomplete access outcome missing last_updated: {merged['id']}")
         return None
     try:
         return AccessOutcome.model_validate(merged)
     except ValidationError:
-        print(f"Access case failed validation: {merged['id']}")
+        print(f"Access outcome failed validation: {merged['id']}")
         raise

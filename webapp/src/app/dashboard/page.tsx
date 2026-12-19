@@ -1,5 +1,5 @@
-import { Suspense } from "react";
 import { SearchParams } from "nuqs/server";
+import { Suspense } from "react";
 import AverageDurationCardsClient from "@/components/dashboard/AverageDurationCards";
 import CategoryCountCardsClient from "@/components/dashboard/CategoryCountCards";
 import DashboardCard from "@/components/dashboard/DashboardCard";
@@ -18,7 +18,7 @@ import {
   TopIndustrialSectionsChart,
 } from "@/components/dashboard/dashboard-charts";
 import { getAllDashboardData } from "@/lib/queries/dashboard";
-import { appSearchParamsCache } from "@/lib/search-params";
+import { recognitionSearchParamsCache } from "@/lib/search-params";
 
 export const metadata = {
   title: "Dashboard",
@@ -29,7 +29,7 @@ export default async function Dashboard({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const params = await appSearchParamsCache.parse(searchParams);
+  const params = await recognitionSearchParamsCache.parse(searchParams);
   const unions = params["parties.unions"];
   const hasUnionFilter = unions.length > 0;
   const dashboardDataPromise = getAllDashboardData(
@@ -40,10 +40,7 @@ export default async function Dashboard({
     <div className="mt-12">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6">
         <Suspense fallback={<CategoryCountCardsClient data={undefined} />}>
-          <CategoryCountCards
-            promise={dashboardDataPromise}
-            unions={unions}
-          />
+          <CategoryCountCards promise={dashboardDataPromise} unions={unions} />
         </Suspense>
         <Suspense fallback={<AverageDurationCardsClient data={undefined} />}>
           <AverageDurationCards promise={dashboardDataPromise} />

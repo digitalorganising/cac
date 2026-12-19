@@ -134,11 +134,11 @@ test_disambiguated_company_docs = [
 async def test_indexer(opensearch_client):
     index_for_test = indexer(opensearch_client)
     async with index_for_test(
-        "outcomes-augmented", initial_docs=test_decision_docs
+        "recognition-augmented", initial_docs=test_decision_docs
     ) as augmented, index_for_test(
-        "application-withdrawals", initial_docs=test_withdrawal_docs, no_suffix=True
+        "recognition-withdrawals", initial_docs=test_withdrawal_docs, no_suffix=True
     ) as withdrawals, index_for_test(
-        "outcomes-indexed", suffix=augmented.suffix
+        "recognition-indexed", suffix=augmented.suffix
     ) as indexed, index_for_test(
         "disambiguated-companies",
         initial_docs=test_disambiguated_company_docs,
@@ -165,7 +165,7 @@ async def test_indexer(opensearch_client):
             },
         ]
         for event in events:
-            await invoke_lambda("indexer", event)
+            await invoke_lambda("recognition_indexer", event)
 
         results = await opensearch_client.search(index=indexed.index_name)
         hits = results["hits"]["hits"]

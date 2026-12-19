@@ -4,7 +4,9 @@ Guide for AI agents working on this repository. **Primary focus: how data flows 
 
 ## What this project does
 
-UK CAC (Central Arbitration Committee) trade union recognition outcomes: scraped from GOV.UK, enriched with LLM extraction, merged into per-case outcomes, indexed in OpenSearch, and served by a Next.js webapp.
+UK CAC (Central Arbitration Committee) outcomes, of two kinds: **recognition outcomes** (statutory trade union recognition) and **access outcomes** (published from 2026). Both are scraped from GOV.UK, merged into one document per outcome, indexed in OpenSearch, and served by a Next.js webapp; recognition outcomes are also enriched with LLM extraction.
+
+**Vocabulary:** "outcome" means either kind. Say "recognition outcome" or "access outcome" for one kind, in code, API, UI text and docs; never bare "outcome" for recognition, never "case" for access outcomes, and never "right of access" except when quoting GOV.UK (`#right-of-access`).
 
 ## Repository layout
 
@@ -14,22 +16,22 @@ UK CAC (Central Arbitration Committee) trade union recognition outcomes: scraped
 | BAML schemas & LLM prompts | `pipeline/baml_src/` | Structured extraction contracts |
 | OpenSearch index mappings (JSON) | `pipeline/index_mappings/` | Strict mappings for indexed docs |
 | Infrastructure | `terraform/` | Lambdas, Step Functions, schedules |
-| Webapp | `webapp/` | Search UI; reads `outcomes-indexed` |
+| Webapp | `webapp/` | Search UI; reads `recognition-indexed` and `access-indexed` |
 
-## End-to-end data flow
+## End-to-end data flow (recognition outcomes)
 
 ```
 GOV.UK (scrapy)
-    → Scraper Lambda → outcomes-raw[-suffix]          (DecisionRaw)
-    → Augmenter Lambda → outcomes-augmented[-suffix]  (DecisionAugmented)
+    → Recognition scraper Lambda → recognition-raw[-suffix]          (DecisionRaw)
+    → Recognition augmenter Lambda → recognition-augmented[-suffix]  (DecisionAugmented)
     → [acceptance only] Company Disambiguator → disambiguated-companies
-    → Indexer Lambda → outcomes-indexed[-suffix]      (display / filter / facet)
-    → Next.js webapp (OUTCOMES_INDEX env)
+    → Recognition indexer Lambda → recognition-indexed[-suffix]      (display / filter / facet)
+    → Next.js webapp (RECOGNITION_INDEX env)
 ```
 
-The scraper also **reads** the webapp API (`API_BASE/outcomes`) to decide which outcomes to re-check (unterminated cases, and the last event date: newest `keyDates.lastEvent` among terminated outcomes). That creates a **feedback loop**: indexed `display` shape must stay compatible with what `UpdatedOutcomesSpider` expects (`reference`, `cacUrl`, `keyDates.lastEvent`), and the API must keep accepting the query params it sends (`state`, `sort=lastEvent-desc`, `events.date.from`).
+The recognition scraper also **reads** the webapp API (`API_BASE/outcomes`) to decide which recognition outcomes to re-check (unterminated ones, and the last event date: newest `keyDates.lastEvent` among terminated ones). Any API error, timeout or malformed response fails the scraper run (and so the Step Function, which alerts); it falls back to its 2014 start date only when the API answers with no outcomes. That creates a **feedback loop**: indexed `display` shape must stay compatible with what `UpdatedRecognitionOutcomesSpider` expects (`reference`, `cacUrl`, `keyDates.lastEvent`), and the API must keep accepting the query params it sends (`state`, `sort=lastEvent-desc`, `events.date.from`).
 
-Orchestration: AWS Step Functions (`terraform/state-machine/pipeline.asl.json`). Scheduled runs pass `{"indexSuffix": "1012"}` so production uses suffixed indices (`outcomes-raw-1012`, etc.).
+Orchestration: AWS Step Functions (`recognition-pipeline`, `terraform/state-machine/recognition-pipeline.asl.json`, schedule `check-recognition`). Scheduled runs pass `{"indexSuffix": "1012"}` so production uses suffixed indices (`recognition-raw-1012`, etc.).
 
 ## Webapp and the document store
 
@@ -43,29 +45,29 @@ Server-side code uses `@opensearch-project/opensearch` (`webapp/src/lib/queries/
 |---------|---------|
 | `OPENSEARCH_ENDPOINT` | Cluster URL (same Bonsai host as the pipeline) |
 | `OPENSEARCH_CREDENTIALS_SECRET` | AWS Secrets Manager ARN; JSON `{username, password}` |
-| `OUTCOMES_INDEX` | Index to query (e.g. `outcomes-indexed` or `outcomes-indexed-1012`) |
-| `ACCESS_INDEX` | Access-case index for `/access` (e.g. `access-indexed-1012`) |
+| `RECOGNITION_INDEX` | Index to query (e.g. `recognition-indexed` or `recognition-indexed-1012`) |
+| `ACCESS_INDEX` | Access outcomes index for `/access` (e.g. `access-indexed-1012`) |
 | `AWS_REGION` / `AWS_ROLE_ARN` | Vercel OIDC → IAM role for Secrets Manager access |
 
 Terraform sets these on the Vercel project (`terraform/vercel.tf`). Queries run only in **server components** and route handlers (`import "server-only"`), with results cached via Next.js `"use cache: remote"` + `cacheLife("hours")`.
 
-The webapp reads **only the indexed indices**: `OUTCOMES_INDEX` for recognition outcomes and `ACCESS_INDEX` for `/access`. It never touches the raw or augmented indices, or `disambiguated-companies`. Those are pipeline-internal; each indexer’s job is to denormalise everything the UI needs into its `*-indexed` index.
+The webapp reads **only the indexed indices**: `RECOGNITION_INDEX` for recognition outcomes and `ACCESS_INDEX` for `/access`. It never touches the raw or augmented indices, or `disambiguated-companies`. Those are pipeline-internal; each indexer’s job is to denormalise everything the UI needs into its `*-indexed` index.
 
 ### What each stored document contains
 
-Each outcome document in `outcomes-indexed` is a multi-view record built by `transform_for_index()`. The webapp uses different slices for different jobs:
+Each recognition outcome document in `recognition-indexed` is a multi-view record built by `transform_for_index()`. The webapp uses different slices for different jobs:
 
 | Slice | Indexed? | Webapp use |
 |-------|----------|------------|
-| `display` | No (`enabled: false`) | **Primary read model** — returned to React as `Outcome` |
+| `display` | No (`enabled: false`) | **Primary read model** — returned to React as `RecognitionOutcome` |
 | `filter.*` | Yes (flat dotted keys) | Query filters, sorting, dashboard metrics |
 | `facet.*` | Yes (JSON-string values) | Sidebar facet counts and histograms |
 | `full_text` | Yes | Free-text search (`match` on user `query` param) |
 | `documents.*` | Copied into `full_text` only | Not returned to the UI; powers full-text search over decision bodies |
 
-### The `display` object (`Outcome`)
+### The `display` object (`RecognitionOutcome`)
 
-TypeScript contract: `webapp/src/lib/types.ts` `Outcome`. This must match `transform_for_index()`’s `display` block. Fields the UI renders:
+TypeScript contract: `webapp/src/lib/types.ts` `RecognitionOutcome`. This must match `transform_for_index()`’s `display` block. Fields the UI renders:
 
 - **Identity:** `title`, `reference`, `cacUrl`, `lastUpdated`
 - **Status:** `state` (`{value, label}`), derived from the event state machine
@@ -77,20 +79,20 @@ TypeScript contract: `webapp/src/lib/types.ts` `Outcome`. This must match `trans
 - **Derived dates:** `keyDates` (applicationReceived, outcomeConcluded, methodAgreed)
 - **Derived durations:** `durations.overall` / `durations.acceptance` (seconds + `eq` | `gte` relation)
 
-`OutcomeCard` (`webapp/src/components/outcome-card/`) is the main consumer. It is built on the shared `CaseCard` shell (`webapp/src/components/case-card/`: header, timeline, details slot, debug view), which `AccessCard` also uses. With `?debug=1`, it shows the raw `display` JSON.
+`RecognitionCard` (`webapp/src/components/recognition-card/`) is the main consumer. It is built on the shared `OutcomeCard` shell (`webapp/src/components/outcome-card/`: header, timeline, details slot, debug view), which `AccessCard` also uses. With `?debug=1`, it shows the raw `display` JSON.
 
 ### How the webapp queries OpenSearch
 
 All query builders live in `webapp/src/lib/queries/`.
 
-**Search results** — `getOutcomes()` (`outcomes.ts`):
+**Search results** — `getRecognitionOutcomes()` (`recognition.ts`):
 
 - `_source: ["display"]` — only the UI payload is fetched
 - `bool.should`: `match` on `full_text` if `query` param set, else `match_all`
 - `bool.filter`: from `getFilters()` in `common.ts` — each URL search param maps to a `filter.<field>` path (e.g. `state` → `filter.state`, `parties.unions` → `filter.parties.unions`)
 - Sort keys map to `filter.*` fields (`filter.lastUpdated`, `filter.keyDates.applicationReceived`, etc.)
 
-**Facets** — `getFacets()` (`facets.ts`):
+**Facets** — `getRecognitionFacets()` (`recognition.ts`; shared bucket helpers in `facets.ts`):
 
 - `size: 0` search with aggregations on `facet.parties.unions`, `facet.state`, `facet.events.type`, `facet.bargainingUnit.size`
 - Facet bucket keys are JSON strings (from pipeline `flatten_facets()`); `getFacetProps()` parses them back to `{value, label?}`
@@ -100,24 +102,24 @@ All query builders live in `webapp/src/lib/queries/`.
 - Mostly aggregation-only requests on `facet.*` and `filter.*`
 - One exception: bargaining-unit vs turnout scatter plot fetches partial `_source` (`display.bargainingUnit.size`, `display.ballot.turnoutPercent`, etc.) from up to 1000 ballot-held outcomes
 
-**URL ↔ filter mapping** — `webapp/src/lib/search-params.ts` defines every accepted query param; `util.ts` `appSearchParamsToOutcomesOptions()` bridges params to `GetOutcomesOptions`. Adding a new user-facing filter requires a search param, a `getFilters()` clause, a `filter.*` field in the indexed mapping, and a value in `transform_for_index()`.
+**URL ↔ filter mapping** — `webapp/src/lib/search-params.ts` defines every accepted query param; `util.ts` `recognitionParamsToOptions()` bridges params to `GetOutcomesOptions`. Adding a new user-facing filter requires a search param, a `getFilters()` clause, a `filter.*` field in the indexed mapping, and a value in `transform_for_index()`.
 
 ### Public API (`/api/outcomes`)
 
-`webapp/src/app/api/outcomes/route.ts` exposes the same `getOutcomes()` logic as JSON:
+`webapp/src/app/api/outcomes/route.ts` exposes the same `getRecognitionOutcomes()` logic as JSON:
 
 ```json
 {
   "totalResults": 1234,
   "nextPage": "https://…/api/outcomes?page=2&…",
   "previousPage": null,
-  "outcomes": [ /* Outcome[] from display */ ]
+  "outcomes": [ /* RecognitionOutcome[] from display */ ]
 }
 ```
 
 This API is consumed by:
 
-1. **The search UI** (could call it client-side; currently uses server-side `getOutcomes` directly on pages)
+1. **The search UI** (could call it client-side; currently uses server-side `getRecognitionOutcomes` directly on pages)
 2. **The scraper Lambda** (`API_BASE` → `https://<vercel-domain>/api/outcomes`) for incremental re-scraping
 
 Fields the scraper depends on from each `outcome` in that response: `reference`, `cacUrl`, and `keyDates.lastEvent`, plus the top-level `nextPage`. It also relies on the `state`, `sort=lastEvent-desc` and `events.date.from` query params. Breaking or renaming these breaks incremental scraping.
@@ -126,8 +128,8 @@ Fields the scraper depends on from each `outcome` in that response: `reference`,
 
 | Route | Data source |
 |-------|-------------|
-| `/` (search) | `getOutcomes` + `getFacets` via parallel routes (`@faceting`) |
-| `/access` | `getAccessCases` + `getAccessFacets` (`lib/queries/access.ts`) on `ACCESS_INDEX` |
+| `/` (search) | `getRecognitionOutcomes` + `getRecognitionFacets` via parallel routes (`@faceting`) |
+| `/access` | `getAccessOutcomes` + `getAccessFacets` (`lib/queries/access.ts`) on `ACCESS_INDEX` |
 | `/dashboard` | `dashboard.ts` aggregation helpers |
 | `/docs/*` | Static MDX; no OpenSearch |
 
@@ -137,25 +139,25 @@ All pipeline indices use `"dynamic": "strict"`. **Adding a field without updatin
 
 | Index | Written by | Pydantic / schema source | Mapping source |
 |-------|-----------|--------------------------|----------------|
-| `outcomes-raw[-suffix]` | Scraper | `DecisionRaw` | `decision_raw_mapping` in `pipeline/src/pipeline/types/decisions.py` |
-| `outcomes-augmented[-suffix]` | Augmenter | `DecisionAugmented` (discriminated union) | `decision_augmented_mapping` in same file |
+| `recognition-raw[-suffix]` | Recognition scraper | `DecisionRaw` | `decision_raw_mapping` in `pipeline/src/pipeline/types/decisions.py` |
+| `recognition-augmented[-suffix]` | Recognition augmenter | `DecisionAugmented` (discriminated union) | `decision_augmented_mapping` in same file |
 | `disambiguated-companies` | Company disambiguator | `StoredResult` | `pipeline/index_mappings/disambiguated_companies.json` |
-| `application-withdrawals` | Manual / test data only | Same as augmented | Same as `decision_augmented_mapping` |
-| `outcomes-indexed[-suffix]` | Indexer | Built by `transform_for_index()` | `pipeline/index_mappings/outcomes_indexed.json` |
+| `recognition-withdrawals` | Manual / test data only | Same as augmented | Same as `decision_augmented_mapping` |
+| `recognition-indexed[-suffix]` | Recognition indexer | Built by `transform_for_index()` | `pipeline/index_mappings/recognition_indexed.json` |
 | `access-raw[-suffix]` | Access scraper | `AccessDecisionRaw` | `access_decision_raw_mapping` in `pipeline/src/pipeline/access/types.py` |
 | `access-augmented[-suffix]` | Access augmenter | `AccessDecisionAugmented` | `access_decision_augmented_mapping` in same file |
 | `access-indexed[-suffix]` | Access indexer | Built by `access/transform.py` `transform_for_index()` | `pipeline/index_mappings/access_indexed.json` |
 
-**Index suffix propagation:** `lambdas/__init__.py` `destination_index()` copies the suffix from `outcomes-*` and `access-*` source indices onto destination namespaces (`outcomes-augmented-1012`, `access-indexed-1012`, etc.).
+**Index suffix propagation:** `lambdas/__init__.py` `destination_index()` copies the suffix from `recognition-*` and `access-*` source indices onto destination namespaces (`recognition-augmented-1012`, `access-indexed-1012`, etc.).
 
 **Document IDs:**
 - Per-decision: `{reference}:{document_type}` (e.g. `TUR1/0123/24:acceptance_decision`)
 - Per-outcome (indexed): `reference` string (e.g. `TUR1/0123/24`)
 - Disambiguated company: deterministic hash of request (`company_disambiguator/model.py` `request_to_doc_id`, keyed by `hash_version`)
 
-## Access cases
+## Access outcomes
 
-A separate case type from recognition outcomes, published from 2026 under the "Right of Access" heading of each yearly CAC outcomes collection. References look like `FTA/01/2026`. Not to be confused with `access_decision_or_dispute`, which is about access during a recognition ballot: all code calls these cases `access` (`access-*` indices, `pipeline/src/pipeline/access/`, `Access*` types).
+The second kind of outcome, alongside recognition outcomes, published from 2026 under the "Right of Access" heading of each yearly CAC outcomes collection. References look like `FTA/01/2026`. Not to be confused with `access_decision_or_dispute`, which is about access during a recognition ballot: all code calls these `access` (`access-*` indices, `pipeline/src/pipeline/access/`, `Access*` types).
 
 It is a parallel, deliberately uncoupled pipeline. Recognition code never imports from `pipeline/src/pipeline/access/`. Both share only small helpers (`spider/govuk.py`, `get_parties`, `flatten_facets`, `extract_date`, `DateOnly`, `map_doc`, `lambdas/scraping.py`).
 
@@ -167,18 +169,18 @@ GOV.UK #right-of-access sections (2026+)
 ```
 
 - The only document type so far is `application_received` (attachment title "Application Progress"). Unknown attachment titles are logged and skipped.
-- The scraper fetches cases listed since the newest `filter.lastUpdated` in `access-indexed` (its last event), falling back to 2026-01-01. `forceLastEvent` overrides this. It does not call the webapp API.
+- The scraper fetches access outcomes listed since the newest `filter.lastUpdated` in `access-indexed` (its last event), falling back to 2026-01-01. `forceLastEvent` overrides this. It does not call the webapp API.
 - There is no state machine and no company disambiguation. Events: `application_received` only (`access/events.py`).
 - Parties are copied into `full_text`, because the document text is boilerplate.
 - Orchestrated by its own Step Function, `access-pipeline` (`terraform/state-machine/access-pipeline.asl.json`): Scraper → distributed Map → Augmenter → Indexer, with no disambiguation branch. It runs on its own schedule (`check-access`), with the same cron and `{"indexSuffix": "1012"}` as recognition. Failures alert through the same SNS topic.
 - The Lambdas are `pipeline-access-{scraper,augmenter,indexer}` (`terraform/pipeline.tf`), built from the same image. CI updates them alongside the others (`.github/workflows/pipeline.yml`, `gha.tf`).
-- The webapp lists cases at `/access` (`webapp/src/app/access/page.tsx`), reading `ACCESS_INDEX` (`access-indexed-1012` on Vercel). It must match `display` from `access/transform.py`: TypeScript `AccessCase` in `webapp/src/lib/types.ts`. Its search params (`accessSearchParamsParser` in `search-params.ts`) are built from the same parser definitions as recognition: query, page, sort (relevance or application date), `parties.unions`, `parties.employer`, reference and debug. Query, filter and sort helpers are shared through `lib/queries/common.ts` (`searchCases`, `getFilters`, `getQuery`). The root layout's `SearchHeader` keeps searches on the current section.
+- The webapp lists access outcomes at `/access` (`webapp/src/app/access/page.tsx`), reading `ACCESS_INDEX` (`access-indexed-1012` on Vercel). It must match `display` from `access/transform.py`: TypeScript `AccessOutcome` in `webapp/src/lib/types.ts`. Its search params (`accessSearchParamsParser` in `search-params.ts`) are built from the same parser definitions as recognition: query, page, sort (relevance or application date), `parties.unions`, `parties.employer`, reference and debug. Query, filter and sort helpers are shared through `lib/queries/common.ts` (`searchOutcomes`, `getFilters`, `getQuery`). The root layout's `SearchHeader` keeps searches on the current section.
 
 ## Step Functions: Lambda payloads and handoffs
 
 ### Scraper → Map
 
-**Input:** `ScraperEvent` (`pipeline/src/lambdas/scraper.py`)
+**Input:** `RecognitionScraperEvent` (`pipeline/src/lambdas/recognition_scraper.py`)
 
 ```json
 {
@@ -192,7 +194,7 @@ GOV.UK #right-of-access sections (2026+)
 **Output:** array of document refs — one per scraped decision:
 
 ```json
-{ "_id": "TUR1/0123/24:acceptance_decision", "_index": "outcomes-raw-1012" }
+{ "_id": "TUR1/0123/24:acceptance_decision", "_index": "recognition-raw-1012" }
 ```
 
 Redrive mode may add `"passthrough": true` to skip re-augmentation (updates destination with empty doc, then runs `result_transform` on existing augmented doc).
@@ -205,7 +207,7 @@ Redrive mode may add `"passthrough": true` to skip re-augmentation (updates dest
 
 ```json
 {
-  "ref": { "_id": "...", "_index": "outcomes-augmented-1012", "passthrough": false },
+  "ref": { "_id": "...", "_index": "recognition-augmented-1012", "passthrough": false },
   "name": "...",
   "unions": ["..."],
   "application_date": "...",
@@ -214,7 +216,7 @@ Redrive mode may add `"passthrough": true` to skip re-augmentation (updates dest
 }
 ```
 
-Extra top-level fields (`name`, `unions`, etc.) are only present for `acceptance_decision` documents — produced by `augmenter.transform_for_next_step`. The Step Function routes to Company Disambiguator when `_id` contains `acceptance_decision`.
+Extra top-level fields (`name`, `unions`, etc.) are only present for `acceptance_decision` documents — produced by `recognition_augmenter.transform_for_next_step`. The Step Function routes to Company Disambiguator when `_id` contains `acceptance_decision`.
 
 ### Augmenter → Company Disambiguator (acceptance only)
 
@@ -239,7 +241,7 @@ Model: `DisambiguateCompanyLambdaEvent` (`company_disambiguator/model.py`).
 
 **Input:** `{"ref": <DocumentRef>}` pointing at an augmented decision index.
 
-Indexer merges **all decisions sharing the same outcome `reference`** from `outcomes-augmented[-suffix]` plus `application-withdrawals`, attaches company from `disambiguated-companies`, validates as `Outcome`, then writes to `outcomes-indexed[-suffix]`.
+Indexer merges **all decisions sharing the same outcome `reference`** from `recognition-augmented[-suffix]` plus `recognition-withdrawals`, attaches company from `disambiguated-companies`, validates as `Outcome`, then writes to `recognition-indexed[-suffix]`.
 
 ## Schema layers (update all relevant layers)
 
@@ -261,10 +263,10 @@ Generated types land in `baml_client/types` (imported as `baml_client.types` in 
 
 | Model | File | Purpose |
 |-------|------|---------|
-| `DocumentType` | `pipeline/src/pipeline/types/documents.py` | Enum of decision kinds; keys in `Outcome.documents` / `extracted_data` |
+| `DocumentType` | `pipeline/src/pipeline/types/documents.py` | Enum of decision kinds; keys in `RecognitionOutcome.documents` / `extracted_data` |
 | `DecisionRaw` | `pipeline/src/pipeline/types/decisions.py` | Scraped document before LLM |
 | `DecisionAugmented*` | same | Per-type augmented docs; `extracted_data` typed from BAML |
-| `Outcome` | `pipeline/src/pipeline/types/outcome.py` | Merged per-case view before indexing |
+| `RecognitionOutcome` | `pipeline/src/pipeline/types/recognition_outcome.py` | Merged per-outcome view before indexing |
 | `DisambiguateCompanyRequest` / `DisambiguatedCompany` | `company_disambiguator/model.py` | Company resolution |
 | `Event` / `EventType` / `OutcomeState` | `pipeline/src/pipeline/transforms/model.py` | Event timeline & state machine |
 
@@ -284,7 +286,7 @@ Generated types land in `baml_client/types` (imported as `baml_client.types` in 
 
 ### 4. TypeScript (`webapp/src/lib/types.ts`)
 
-`Outcome`, `OutcomeEvent`, `EventType`, `OutcomeState`, etc. must mirror `display` from `transform_for_index()`.
+`RecognitionOutcome`, `RecognitionEvent`, `RecognitionEventType`, `RecognitionState`, etc. must mirror `display` from `transform_for_index()`.
 
 **Naming:** Pipeline internals use `snake_case`; indexed `display` / `filter` / API JSON use `camelCase`. Company fields: pipeline `DisambiguatedCompany` uses `company_name`, `company_number`, `industrial_classifications`; indexed `display.company` uses `name`, `number`, `sics`.
 
@@ -292,9 +294,9 @@ Generated types land in `baml_client/types` (imported as `baml_client.types` in 
 
 See **Webapp and the document store** above for the full picture. In short:
 
-- `common.ts` — filters target `filter.<field>` paths; must match `outcomes_indexed.json` `filter` properties
-- `outcomes.ts` — `_source: ["display"]`; returns `hit._source.display` as `Outcome`
-- `facets.ts` / `dashboard.ts` — aggregations on `facet.*` and `filter.*` fields
+- `common.ts` — filters target `filter.<field>` paths; must match `recognition_indexed.json` `filter` properties
+- `recognition.ts` — `_source: ["display"]`; returns `hit._source.display` as `RecognitionOutcome`; recognition facets
+- `facets.ts` (shared bucket helpers) / `dashboard.ts` — aggregations on `facet.*` and `filter.*` fields
 
 Changing a filterable or facetable field requires updates to **mapping**, **`transform_for_index` `filter`/`facet`**, and **query code**.
 
@@ -338,18 +340,22 @@ Indexer looks up company by `request_to_doc_id()` — **must match** the disambi
 
 Use this when adding, renaming, or retyping data that crosses service boundaries.
 
-1. **Identify the field's stage** — raw scrape, LLM extraction, merge (`Outcome`), index transform (`display`/`filter`/`facet`), or webapp-only.
+1. **Identify the field's stage** — raw scrape, LLM extraction, merge (`RecognitionOutcome`), index transform (`display`/`filter`/`facet`), or webapp-only.
 2. **BAML** — if extracted by LLM, edit `.baml`, run `uv run baml-cli generate` (from `pipeline/`), update evals in `pipeline/test/evals/llm_extractors/`.
-3. **Pydantic** — update `DecisionAugmented*` subclass and/or `Outcome`; update `decision_augmented_mapping` (or `decision_raw_mapping`).
+3. **Pydantic** — update `DecisionAugmented*` subclass and/or `RecognitionOutcome`; update `decision_augmented_mapping` (or `decision_raw_mapping`).
 4. **Extraction routing** — `augmentation.py` `get_extracted_data` match arms.
 5. **Events** — if the field affects timeline/state, update `events_from_decision.py` and possibly `events_machine.py`.
 6. **Index transform** — `transform_for_index()` and helpers (`get_bargaining_unit`, `get_ballot_result`, etc.).
-7. **OpenSearch mapping** — `outcomes_indexed.json` (and JSON mapping files if disambiguation-related).
+7. **OpenSearch mapping** — `recognition_indexed.json` (and JSON mapping files if disambiguation-related).
 8. **TypeScript** — `webapp/src/lib/types.ts` and any components assuming the shape.
-9. **Queries** — `common.ts` filters, `facets.ts`, `dashboard.ts` if searchable/filterable/facet-able.
+9. **Queries** — `common.ts` filters, `recognition.ts` facets, `dashboard.ts` if searchable/filterable/facet-able.
 10. **Step Functions** — only if lambda I/O shape changes (rare; augmenter → disambiguator is the main handoff).
 11. **Tests** — unit/integration: `pipeline/test/unit_integration/`; e2e lambdas: `pipeline/test/e2e/`; LLM evals for BAML changes.
 12. **Re-index** — strict mappings and merged outcomes mean production data may need a pipeline re-run or redrive after schema changes.
+
+**Renaming indices without re-running the pipeline:** `pipeline/scripts/migrate_recognition_indices.py` (logic in `pipeline/src/pipeline/migrations/recognition_indices.py`) copies `outcomes-*-1012` and `application-withdrawals` to their `recognition-*` names with `_clone` (`--method reindex` as fallback). Bonsai refuses both, so production needs `--method copy`, which scrolls and bulk-writes from your machine. It was run on 2026-12-19, so the `recognition-*-1012` indices exist and the old ones are read-only. It is a dry run by default (prints the plan and equivalent REST commands); `--apply` copies; re-runs skip completed pairs; it never deletes the old indices. A destination that already exists with a different document count is an error: delete it and re-run.
+
+Cutover order for the rename (the user deploys): (1) run the migration, dry run then `--apply` (cloning makes the old indices read-only, so the old pipeline fails loudly from here on while the old webapp keeps reading `outcomes-indexed-1012`); (2) `terraform apply`, so the new Lambdas, Step Function, schedule and `RECOGNITION_INDEX` exist before any code needs them (this deletes the old Lambdas' and Step Function's CloudWatch log groups, which only keep 3 days of logs anyway: read anything you need from them first); (3) merge, so CI updates the new Lambdas and Vercel builds with `RECOGNITION_INDEX` set (the webapp build fails if it is missing); (4) check the next scheduled run; (5) delete the old indices. Applying Terraform before migrating would let the new scraper create an empty `recognition-raw-1012` and block the migration; merging before applying fails CI (unknown functions) and the Vercel build.
 
 ## Strict mapping gotchas
 
@@ -380,7 +386,7 @@ npm run build
 
 **Webapp TypeScript:** After editing `webapp/src/lib/queries/` (especially `dashboard.ts`), run `npm run build` from `webapp/` — do not rely on filtered `tsc` output (`| rg …`) or `|| echo OK`, which can miss errors. The `@opensearch-project/opensearch` SDK types for aggregation buckets (`StringTermsBucket`, `HistogramBucket`, etc.) do not include nested sub-aggregations. When parsing nested aggs, extend the bucket type explicitly (see `StringTermsBucketWithStates` in `dashboard.ts`), matching the sub-agg name in your query (`states`, `byDecision`, etc.). Use `stringTermsBuckets()` to normalise `buckets`, which the SDK types as an array or keyed record.
 
-E2E tests invoke the pipeline Lambdas over HTTP (scraper 9000, augmenter 9001, indexer 9002, company_disambiguator 9003, access_scraper 9004, access_augmenter 9005, access_indexer 9006) plus OpenSearch (9200) and a fake GOV.UK/Companies House API (`pipeline/test/e2e/__init__.py`, `docker-compose.yml`). **`docker compose build` and `docker compose up -d` are required before each e2e run** — do not assume containers from a previous session are still valid.
+E2E tests invoke the pipeline Lambdas over HTTP (recognition_scraper 9000, recognition_augmenter 9001, recognition_indexer 9002, company_disambiguator 9003, access_scraper 9004, access_augmenter 9005, access_indexer 9006) plus OpenSearch (9200) and a fake GOV.UK/Companies House API (`pipeline/test/e2e/__init__.py`, `docker-compose.yml`). **`docker compose build` and `docker compose up -d` are required before each e2e run** — do not assume containers from a previous session are still valid.
 
 Set `MOCK_LLM=1` on augmenter to use `mock_augmentation.py` instead of live Gemini calls (the compose file sets `MOCK_LLM=true` on augmenter and company_disambiguator already).
 
@@ -389,13 +395,13 @@ Set `MOCK_LLM=1` on augmenter to use `mock_augmentation.py` instead of live Gemi
 | Concern | File |
 |---------|------|
 | Lambda shared I/O (`DocumentRef`, `map_doc`) | `pipeline/src/lambdas/__init__.py` |
-| Step Function definition | `terraform/state-machine/pipeline.asl.json` (access: `access-pipeline.asl.json`) |
-| Merge decisions → outcome | `pipeline/src/pipeline/decisions_to_outcomes.py` |
+| Step Function definition | `terraform/state-machine/recognition-pipeline.asl.json` (access: `access-pipeline.asl.json`) |
+| Merge decisions → outcome | `pipeline/src/pipeline/decisions_to_recognition_outcomes.py` |
 | Build indexed document | `pipeline/src/pipeline/transforms/__init__.py` `transform_for_index` |
-| Scraper item shape | `pipeline/src/pipeline/spider/cac_outcome_spider.py` |
+| Scraper item shape | `pipeline/src/pipeline/spider/recognition_outcome_spider.py` |
 | Webapp search API | `webapp/src/app/api/outcomes/route.ts` |
-| Webapp OpenSearch reads | `webapp/src/lib/queries/outcomes.ts` |
-| Production index name | `OUTCOMES_INDEX` env on Vercel (typically `outcomes-indexed-1012`) |
+| Webapp OpenSearch reads | `webapp/src/lib/queries/recognition.ts` (access: `access.ts`) |
+| Production index name | `RECOGNITION_INDEX` env on Vercel (typically `recognition-indexed-1012`) |
 
 ## Conventions
 

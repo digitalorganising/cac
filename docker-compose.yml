@@ -1,9 +1,9 @@
 services:
-  scraper:
+  recognition_scraper:
     build:
       context: ./pipeline
       dockerfile: lambda.Dockerfile
-    command: "lambdas.scraper.handler"
+    command: "lambdas.recognition_scraper.handler"
     depends_on:
       opensearch:
         condition: service_healthy
@@ -11,7 +11,7 @@ services:
       - "9000:8080"
     environment:
       - API_BASE=http://fake_api:3001/cac/api
-      - UNTERMINATED_OUTCOMES_AGE_LIMIT_DAYS=365
+      - UNTERMINATED_RECOGNITION_OUTCOMES_AGE_LIMIT_DAYS=365
       - OPENSEARCH_ENDPOINT=http://opensearch:9200
       - AWS_ACCESS_KEY_ID=test
       - AWS_SECRET_ACCESS_KEY=test
@@ -25,22 +25,22 @@ services:
       - opensearch-net
       - api-net
 
-  augmenter:
-    extends: scraper
-    command: "lambdas.augmenter.handler"
+  recognition_augmenter:
+    extends: recognition_scraper
+    command: "lambdas.recognition_augmenter.handler"
     environment:
       - MOCK_LLM=true
     ports: !override
       - "9001:8080"
 
-  indexer:
-    extends: scraper
-    command: "lambdas.indexer.handler"
+  recognition_indexer:
+    extends: recognition_scraper
+    command: "lambdas.recognition_indexer.handler"
     ports: !override
       - "9002:8080"
 
   company_disambiguator:
-    extends: scraper
+    extends: recognition_scraper
     command: "lambdas.company_disambiguator.handler"
     ports: !override
       - "9003:8080"
@@ -50,19 +50,19 @@ services:
       - MOCK_LLM=true
 
   access_scraper:
-    extends: scraper
+    extends: recognition_scraper
     command: "lambdas.access_scraper.handler"
     ports: !override
       - "9004:8080"
 
   access_augmenter:
-    extends: scraper
+    extends: recognition_scraper
     command: "lambdas.access_augmenter.handler"
     ports: !override
       - "9005:8080"
 
   access_indexer:
-    extends: scraper
+    extends: recognition_scraper
     command: "lambdas.access_indexer.handler"
     ports: !override
       - "9006:8080"

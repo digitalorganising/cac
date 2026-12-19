@@ -1,15 +1,18 @@
 import { useTopLoader } from "nextjs-toploader";
 import { Options, UseQueryStateReturn, useQueryState } from "nuqs";
 import { useEffect, useTransition } from "react";
-import { AppSearchParams, appSearchParamsParser } from "./search-params";
+import {
+  RecognitionSearchParams,
+  recognitionSearchParamsParser,
+} from "./search-params";
 
-type AppSearchParamsParser = typeof appSearchParamsParser;
+type AppSearchParamsParser = typeof recognitionSearchParamsParser;
 
 type DefaultValue<K extends keyof AppSearchParamsParser> =
   AppSearchParamsParser[K] extends {
-    defaultValue: NonNullable<AppSearchParams[K]>;
+    defaultValue: NonNullable<RecognitionSearchParams[K]>;
   }
-    ? NonNullable<AppSearchParams[K]>
+    ? NonNullable<RecognitionSearchParams[K]>
     : undefined;
 
 const opts: Options = {
@@ -19,13 +22,16 @@ const opts: Options = {
 
 export const useAppQueryState = <const K extends keyof AppSearchParamsParser>(
   key: K,
-): UseQueryStateReturn<AppSearchParams[K], DefaultValue<K>> => {
+): UseQueryStateReturn<RecognitionSearchParams[K], DefaultValue<K>> => {
   const loader = useTopLoader();
   const [isLoading, startTransition] = useTransition();
   const qs = useQueryState(
     key,
-    appSearchParamsParser[key].withOptions({ startTransition, ...opts }),
-  ) as UseQueryStateReturn<AppSearchParams[K], DefaultValue<K>>;
+    recognitionSearchParamsParser[key].withOptions({
+      startTransition,
+      ...opts,
+    }),
+  ) as UseQueryStateReturn<RecognitionSearchParams[K], DefaultValue<K>>;
 
   useEffect(() => {
     if (isLoading) {

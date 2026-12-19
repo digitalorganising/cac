@@ -1,9 +1,9 @@
+import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { CategoryCounts } from "@/lib/queries/dashboard";
-import { appSearchParamsSerializer } from "@/lib/search-params";
+import { recognitionSearchParamsSerializer } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "../ui/skeleton";
-import Link from "next/link";
 
 type Props = {
   data?: CategoryCounts;
@@ -42,8 +42,7 @@ function CountCard({
 }
 
 export default function CategoryCountCards({ data, unions = [] }: Props) {
-  const unionParams =
-    unions.length > 0 ? { "parties.unions": unions } : {};
+  const unionParams = unions.length > 0 ? { "parties.unions": unions } : {};
 
   return (
     <>
@@ -51,7 +50,7 @@ export default function CategoryCountCards({ data, unions = [] }: Props) {
         title="Successful"
         count={data?.successful}
         colorClass="text-green-600 dark:text-green-500"
-        href={appSearchParamsSerializer({
+        href={recognitionSearchParamsSerializer({
           state: ["recognized", "method_agreed"],
           ...unionParams,
         })}
@@ -60,7 +59,7 @@ export default function CategoryCountCards({ data, unions = [] }: Props) {
         title="Unsuccessful"
         count={data?.unsuccessful}
         colorClass="text-red-600 dark:text-red-500"
-        href={appSearchParamsSerializer({
+        href={recognitionSearchParamsSerializer({
           state: ["application_rejected", "not_recognized"],
           ...unionParams,
         })}
@@ -69,7 +68,7 @@ export default function CategoryCountCards({ data, unions = [] }: Props) {
         title="Pending"
         count={data?.pending}
         colorClass="text-amber-600 dark:text-amber-500"
-        href={appSearchParamsSerializer({
+        href={recognitionSearchParamsSerializer({
           state: [
             "pending_recognition_decision",
             "pending_application_decision",
@@ -81,7 +80,7 @@ export default function CategoryCountCards({ data, unions = [] }: Props) {
         title="Withdrawn"
         count={data?.withdrawn}
         colorClass="text-slate-600 dark:text-slate-400"
-        href={appSearchParamsSerializer({
+        href={recognitionSearchParamsSerializer({
           state: ["withdrawn"],
           ...unionParams,
         })}

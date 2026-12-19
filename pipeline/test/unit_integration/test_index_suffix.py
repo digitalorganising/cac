@@ -14,12 +14,13 @@ from lambdas import destination_index, get_index_suffix  # noqa: E402
 @pytest.mark.parametrize(
     "index_name,suffix",
     [
-        ("outcomes-raw-1012", "1012"),
-        ("outcomes-augmented-abc", "abc"),
-        ("outcomes-raw", None),
+        ("recognition-raw-1012", "1012"),
+        ("recognition-augmented-abc", "abc"),
+        ("recognition-raw", None),
+        ("outcomes-raw-1012", None),  # old names are no longer pipeline indices
         ("access-raw-1012", "1012"),
         ("access-indexed", None),
-        ("application-withdrawals", None),
+        ("recognition-withdrawals", None),
         ("disambiguated-companies", None),
     ],
 )
@@ -45,10 +46,26 @@ def test_destination_index_access():
 
 
 def test_destination_index_unsuffixed_recognition():
-    # Previously the bare name gave suffix "raw" (outcomes-augmented-raw)
+    # Previously the bare name gave suffix "raw" (recognition-augmented-raw)
     assert (
         destination_index(
-            source_index="outcomes-raw", dest_namespace="outcomes-augmented"
+            source_index="recognition-raw", dest_namespace="recognition-augmented"
         )
-        == "outcomes-augmented"
+        == "recognition-augmented"
     )
+    assert (
+        destination_index(
+            source_index="recognition-raw-1012", dest_namespace="recognition-augmented"
+        )
+        == "recognition-augmented-1012"
+    )
+
+
+@pytest.mark.parametrize(
+    "source_index", ["outcomes-raw-1012", "application-withdrawals", "typo-raw-1012"]
+)
+def test_destination_index_rejects_unknown_source(source_index):
+    with pytest.raises(ValueError, match=source_index):
+        destination_index(
+            source_index=source_index, dest_namespace="recognition-augmented"
+        )

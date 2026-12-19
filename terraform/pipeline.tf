@@ -33,11 +33,11 @@ resource "aws_ssm_parameter" "opensearch_endpoint" {
   value = local.opensearch_endpoint
 }
 
-module "scraper" {
+module "recognition_scraper" {
   source        = "./modules/lambda"
-  name          = "pipeline-scraper"
+  name          = "pipeline-recognition-scraper"
   image_uri     = "${aws_ecr_repository.pipeline.repository_url}:latest"
-  image_command = ["lambdas.scraper.handler"]
+  image_command = ["lambdas.recognition_scraper.handler"]
   timeout       = 60 * 15
   memory_size   = 3008
   environment = {
@@ -48,11 +48,11 @@ module "scraper" {
   }
 }
 
-module "augmenter" {
+module "recognition_augmenter" {
   source        = "./modules/lambda"
-  name          = "pipeline-augmenter"
+  name          = "pipeline-recognition-augmenter"
   image_uri     = "${aws_ecr_repository.pipeline.repository_url}:latest"
-  image_command = ["lambdas.augmenter.handler"]
+  image_command = ["lambdas.recognition_augmenter.handler"]
   timeout       = 60 * 15
   memory_size   = 512
   environment = {
@@ -63,11 +63,11 @@ module "augmenter" {
 }
 
 
-module "indexer" {
+module "recognition_indexer" {
   source        = "./modules/lambda"
-  name          = "pipeline-indexer"
+  name          = "pipeline-recognition-indexer"
   image_uri     = "${aws_ecr_repository.pipeline.repository_url}:latest"
-  image_command = ["lambdas.indexer.handler"]
+  image_command = ["lambdas.recognition_indexer.handler"]
   timeout       = 60 * 15
   memory_size   = 512
   environment = {
@@ -96,17 +96,17 @@ locals {
   map_run_label = "MapDecisions"
 }
 
-module "pipeline_step_function" {
+module "recognition_step_function" {
   source  = "terraform-aws-modules/step-functions/aws"
   version = "5.0.1"
 
-  name = "cac-pipeline"
+  name = "recognition-pipeline"
   type = "STANDARD"
 
-  definition = templatefile("${path.module}/state-machine/pipeline.asl.json", {
-    scraper_lambda_arn               = module.scraper.function.arn
-    augmenter_lambda_arn             = module.augmenter.function.arn
-    indexer_lambda_arn               = module.indexer.function.arn
+  definition = templatefile("${path.module}/state-machine/recognition-pipeline.asl.json", {
+    scraper_lambda_arn               = module.recognition_scraper.function.arn
+    augmenter_lambda_arn             = module.recognition_augmenter.function.arn
+    indexer_lambda_arn               = module.recognition_indexer.function.arn
     company_disambiguator_lambda_arn = module.company_disambiguator.function.arn
     map_run_label                    = local.map_run_label
   })
@@ -114,9 +114,9 @@ module "pipeline_step_function" {
   service_integrations = {
     lambda = {
       lambda = [
-        module.scraper.function.arn,
-        module.augmenter.function.arn,
-        module.indexer.function.arn,
+        module.recognition_scraper.function.arn,
+        module.recognition_augmenter.function.arn,
+        module.recognition_indexer.function.arn,
         module.company_disambiguator.function.arn
       ]
     }
@@ -130,37 +130,37 @@ module "pipeline_step_function" {
 }
 
 locals {
-  machine_execution_arn = "arn:aws:states:${local.region}:${data.aws_caller_identity.current.account_id}:execution:${module.pipeline_step_function.state_machine_name}"
+  recognition_execution_arn = "arn:aws:states:${local.region}:${data.aws_caller_identity.current.account_id}:execution:${module.recognition_step_function.state_machine_name}"
 }
 
-data "aws_iam_policy_document" "step_function_self_execution" {
+data "aws_iam_policy_document" "recognition_step_function_self_execution" {
   statement {
     effect = "Allow"
     actions = [
       "states:StartExecution"
     ]
-    resources = [module.pipeline_step_function.state_machine_arn]
+    resources = [module.recognition_step_function.state_machine_arn]
   }
   statement {
     effect = "Allow"
     actions = [
       "states:DescribeExecution"
     ]
-    resources = ["${local.machine_execution_arn}:*"]
+    resources = ["${local.recognition_execution_arn}:*"]
   }
   statement {
     effect = "Allow"
     actions = [
       "states:RedriveExecution"
     ]
-    resources = ["${local.machine_execution_arn}/${local.map_run_label}:*"]
+    resources = ["${local.recognition_execution_arn}/${local.map_run_label}:*"]
   }
 }
 
-resource "aws_iam_role_policy" "step_function_self_execution" {
+resource "aws_iam_role_policy" "recognition_step_function_self_execution" {
   name   = "step-function-self-execution"
-  role   = module.pipeline_step_function.role_name
-  policy = data.aws_iam_policy_document.step_function_self_execution.json
+  role   = module.recognition_step_function.role_name
+  policy = data.aws_iam_policy_document.recognition_step_function_self_execution.json
 }
 
 # Access cases: a separate, uncoupled pipeline built from the same image.

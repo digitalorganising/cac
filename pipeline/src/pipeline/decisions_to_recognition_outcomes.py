@@ -4,7 +4,7 @@ from company_disambiguator.model import (
     request_to_doc_id,
 )
 from pipeline.transforms import get_parties
-from pipeline.types.outcome import Outcome
+from pipeline.types.recognition_outcome import RecognitionOutcome
 from .types.documents import DocumentType
 from pydantic import ValidationError
 
@@ -60,7 +60,9 @@ def merge_decisions(accumulator, decision):
     }
 
 
-async def merge_decisions_to_outcome(client, *, index, non_pipeline_indices, reference):
+async def merge_decisions_to_recognition_outcome(
+    client, *, index, non_pipeline_indices, reference
+):
     # It makes sense to do this all in one function because it relies on the sort
     # order to merge in a simple way.
     index_names = sorted({index} | set(non_pipeline_indices))
@@ -107,7 +109,7 @@ async def merge_decisions_to_outcome(client, *, index, non_pipeline_indices, ref
         maybe_outcome = merge_decisions(maybe_outcome, decision)
 
     try:
-        validated_outcome = Outcome.model_validate(maybe_outcome)
+        validated_outcome = RecognitionOutcome.model_validate(maybe_outcome)
         return validated_outcome
     except ValidationError as e:
         if should_allow_validation_error(e):

@@ -5,18 +5,20 @@ from pydantic import ValidationError
 
 from company_disambiguator.model import DisambiguateCompanyRequest, request_to_doc_id
 
-import pipeline.decisions_to_outcomes as decisions_to_outcomes
-from pipeline.decisions_to_outcomes import (
+import pipeline.decisions_to_recognition_outcomes as decisions_to_recognition_outcomes
+from pipeline.decisions_to_recognition_outcomes import (
     merge_decisions,
-    merge_decisions_to_outcome,
+    merge_decisions_to_recognition_outcome,
     merge_without_none,
 )
 from pipeline.transforms import get_parties
 from pipeline.types.documents import DocumentType
 
 
-def disambiguate_request_from_acceptance_decision(decision: dict) -> DisambiguateCompanyRequest:
-    """Mirror ``merge_decisions_to_outcome`` company lookup fields."""
+def disambiguate_request_from_acceptance_decision(
+    decision: dict,
+) -> DisambiguateCompanyRequest:
+    """Mirror ``merge_decisions_to_recognition_outcome`` company lookup fields."""
     parties = get_parties(decision["outcome_title"])
     extracted_data = decision.get("extracted_data", {})
     bargaining_unit = extracted_data.get("bargaining_unit", {})
@@ -33,12 +35,14 @@ def disambiguate_request_from_acceptance_decision(decision: dict) -> Disambiguat
 def merge_decisions_on_deepcopy(monkeypatch):
     """``merge_decisions`` pops fields from its argument; the merge loop still inspects ``document_type`` on ``_source``."""
 
-    orig = decisions_to_outcomes.merge_decisions
+    orig = decisions_to_recognition_outcomes.merge_decisions
 
     def merge_on_copy(accumulator, decision):
         return orig(accumulator, copy.deepcopy(decision))
 
-    monkeypatch.setattr(decisions_to_outcomes, "merge_decisions", merge_on_copy)
+    monkeypatch.setattr(
+        decisions_to_recognition_outcomes, "merge_decisions", merge_on_copy
+    )
 
 
 class MockOpenSearchClient:
@@ -253,13 +257,13 @@ def test_merge_decisions_with_existing_data():
     )
 
 
-async def test_merge_decisions_to_outcomes_basic(mock_client_with_data):
+async def test_merge_decisions_to_recognition_outcomes_basic(mock_client_with_data):
     """Test basic merging of decisions to outcomes"""
     references = ["TUR1/1234/2024", "TUR1/5678/2024"]
 
     outcomes = []
     for ref in references:
-        outcome = await merge_decisions_to_outcome(
+        outcome = await merge_decisions_to_recognition_outcome(
             mock_client_with_data,
             index="test-index",
             non_pipeline_indices=set(),
@@ -284,9 +288,11 @@ async def test_merge_decisions_to_outcomes_basic(mock_client_with_data):
     assert mock_client_with_data.get_calls == []
 
 
-async def test_merge_decisions_to_outcomes_single_reference(mock_client_with_data):
+async def test_merge_decisions_to_recognition_outcomes_single_reference(
+    mock_client_with_data,
+):
     """Test merging when there's only one reference (two decisions in the index)"""
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client_with_data,
         index="test-index",
         non_pipeline_indices=set(),
@@ -356,7 +362,7 @@ async def test_merge_decisions_to_outcome_acceptance_decision_loads_disambiguate
     }
     mock_client = MockOpenSearchClient(decisions, get_documents=get_documents)
 
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
@@ -372,11 +378,11 @@ async def test_merge_decisions_to_outcome_acceptance_decision_loads_disambiguate
     assert outcome.entities.company.root.company_name == "Acme Ltd"
 
 
-async def test_merge_decisions_to_outcomes_empty_results():
+async def test_merge_decisions_to_recognition_outcomes_empty_results():
     """Test behavior when no decisions are found"""
     mock_client = MockOpenSearchClient([])
 
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
@@ -385,7 +391,7 @@ async def test_merge_decisions_to_outcomes_empty_results():
     assert outcome is None
 
 
-async def test_merge_decisions_to_outcomes_multiple_decisions_per_reference():
+async def test_merge_decisions_to_recognition_outcomes_multiple_decisions_per_reference():
     """Test merging multiple decisions for the same reference"""
     mock_client = MockOpenSearchClient(
         [
@@ -422,7 +428,7 @@ async def test_merge_decisions_to_outcomes_multiple_decisions_per_reference():
         ]
     )
 
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
@@ -446,7 +452,7 @@ async def test_merge_decisions_to_outcomes_multiple_decisions_per_reference():
     assert "bargaining_decision" in outcome.extracted_data
 
 
-async def test_merge_decisions_to_outcomes_sort_order():
+async def test_merge_decisions_to_recognition_outcomes_sort_order():
     """Test that decisions are processed in correct sort order"""
     mock_client = MockOpenSearchClient(
         [
@@ -473,7 +479,7 @@ async def test_merge_decisions_to_outcomes_sort_order():
         ]
     )
 
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
@@ -489,12 +495,14 @@ async def test_merge_decisions_to_outcomes_sort_order():
     assert "recognition_decision" in outcome.extracted_data
 
 
-async def test_merge_decisions_to_outcomes_search_parameters(mock_client_with_data):
+async def test_merge_decisions_to_recognition_outcomes_search_parameters(
+    mock_client_with_data,
+):
     """Test that search is called with correct parameters"""
     references = ["TUR1/1234/2024", "TUR1/5678/2024"]
 
     for ref in references:
-        await merge_decisions_to_outcome(
+        await merge_decisions_to_recognition_outcome(
             mock_client_with_data,
             index="test-index",
             non_pipeline_indices=set(),
@@ -512,7 +520,7 @@ async def test_merge_decisions_to_outcomes_search_parameters(mock_client_with_da
         assert call["body"]["size"] == len(DocumentType)
 
 
-async def test_merge_decisions_to_outcomes_two_application_withdrawn():
+async def test_merge_decisions_to_recognition_outcomes_two_application_withdrawn():
     """Test merging two application_withdrawn documents - one with decision date, one without extracted data"""
     mock_client = MockOpenSearchClient(
         [
@@ -547,7 +555,7 @@ async def test_merge_decisions_to_outcomes_two_application_withdrawn():
         ]
     )
 
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
@@ -562,7 +570,7 @@ async def test_merge_decisions_to_outcomes_two_application_withdrawn():
     assert application_withdrawn_data.decision_date == "2018-12-20"
 
 
-async def test_merge_decisions_to_outcomes_para_35_decision():
+async def test_merge_decisions_to_recognition_outcomes_para_35_decision():
     """Test merging Paragraph 35 decision into outcome"""
     mock_client = MockOpenSearchClient(
         [
@@ -583,7 +591,7 @@ async def test_merge_decisions_to_outcomes_para_35_decision():
         ]
     )
 
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
@@ -608,7 +616,7 @@ async def test_merge_decisions_to_outcomes_para_35_decision():
     assert outcome.extracted_data["para_35_decision"].application_can_proceed is True
 
 
-async def test_merge_decisions_to_outcomes_para_35_decision_invalid():
+async def test_merge_decisions_to_recognition_outcomes_para_35_decision_invalid():
     """Test merging Paragraph 35 decision with application_can_proceed=False"""
     mock_client = MockOpenSearchClient(
         [
@@ -629,7 +637,7 @@ async def test_merge_decisions_to_outcomes_para_35_decision_invalid():
         ]
     )
 
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
@@ -654,7 +662,7 @@ async def test_merge_decisions_to_outcomes_para_35_decision_invalid():
     assert outcome.extracted_data["para_35_decision"].application_can_proceed is False
 
 
-async def test_merge_decisions_to_outcomes_para_35_with_other_decisions(
+async def test_merge_decisions_to_recognition_outcomes_para_35_with_other_decisions(
     merge_decisions_on_deepcopy,
 ):
     """Test merging Paragraph 35 decision along with other decisions for the same reference"""
@@ -717,7 +725,7 @@ async def test_merge_decisions_to_outcomes_para_35_with_other_decisions(
         get_documents=get_documents,
     )
 
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
@@ -755,7 +763,7 @@ async def test_merge_decisions_to_outcomes_para_35_with_other_decisions(
     assert outcome.entities.company.root.company_name == "Test Employer Ltd"
 
 
-async def test_merge_decisions_to_outcomes_validation_error_last_updated():
+async def test_merge_decisions_to_recognition_outcomes_validation_error_last_updated():
     """Test that ValidationError with last_updated field does not yield anything"""
     mock_client = MockOpenSearchClient(
         [
@@ -776,7 +784,7 @@ async def test_merge_decisions_to_outcomes_validation_error_last_updated():
         ]
     )
 
-    outcome = await merge_decisions_to_outcome(
+    outcome = await merge_decisions_to_recognition_outcome(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
@@ -785,7 +793,7 @@ async def test_merge_decisions_to_outcomes_validation_error_last_updated():
     assert outcome is None
 
 
-async def test_merge_decisions_to_outcomes_validation_error_other_field():
+async def test_merge_decisions_to_recognition_outcomes_validation_error_other_field():
     """Test that ValidationError with other fields raises the exception"""
     mock_client = MockOpenSearchClient(
         [
@@ -807,7 +815,7 @@ async def test_merge_decisions_to_outcomes_validation_error_other_field():
     )
 
     with pytest.raises(ValidationError):
-        await merge_decisions_to_outcome(
+        await merge_decisions_to_recognition_outcome(
             mock_client,
             index="test-index",
             non_pipeline_indices=set(),

@@ -1,14 +1,14 @@
-import { Suspense } from "react";
-import Link from "next/link";
 import { ChevronDownIcon, Cross2Icon } from "@radix-ui/react-icons";
-import { filterLabels } from "@/components/facets/common";
+import Link from "next/link";
+import { Suspense } from "react";
 import { MultiSelectDesktop } from "@/components/facets/MultiSelect";
+import { filterLabels } from "@/components/facets/common";
 import { InputTriggerButton } from "@/components/ui/input-trigger-button";
-import { getFacets } from "@/lib/queries/facets";
+import { getRecognitionFacets } from "@/lib/queries/recognition";
 import {
-  appSearchParamsCache,
-  appSearchParamsSerializer,
   deleteParamValue,
+  recognitionSearchParamsCache,
+  recognitionSearchParamsSerializer,
 } from "@/lib/search-params";
 
 const triggerClassName = "w-64 sm:w-72 justify-between text-base px-4 py-2.5";
@@ -27,7 +27,7 @@ function UnionFilterFallback() {
 }
 
 async function UnionFilterControl() {
-  const facets = await getFacets({});
+  const facets = await getRecognitionFacets({});
   const options = facets.multiSelect["parties.unions"].map(
     ({ value, label, count }) => ({
       value: value.toString(),
@@ -61,8 +61,8 @@ type Props = {
 
 export default function DashboardUnionFilter({ unions }: Props) {
   const hasUnionFilter = unions.length > 0;
-  const params = appSearchParamsCache.all();
-  const clearHref = `/dashboard${appSearchParamsSerializer(
+  const params = recognitionSearchParamsCache.all();
+  const clearHref = `/dashboard${recognitionSearchParamsSerializer(
     deleteParamValue(params, "parties.unions"),
   )}`;
 
@@ -85,8 +85,8 @@ export default function DashboardUnionFilter({ unions }: Props) {
               </>
             ) : (
               <>
-                Narrow every chart to one or more unions. Cross-union
-                comparison charts are hidden while a filter is applied.
+                Narrow every chart to one or more unions. Cross-union comparison
+                charts are hidden while a filter is applied.
               </>
             )}
           </p>

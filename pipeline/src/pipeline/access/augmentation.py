@@ -25,7 +25,7 @@ def extract_received_date(content: str | None) -> str | None:
     """Date an application was received, as YYYY-MM-DD, or None.
 
     Looks for "received on <date>" first, because the Application Progress page
-    may gain other dates (decisions) as a case goes on, then for the first
+    may gain other dates (decisions) as an access outcome goes on, then for the first
     complete date anywhere. Never guesses: fuzzy parsing (extract_date) invents
     dates from references like FTA/01/2026.
     """

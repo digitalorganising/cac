@@ -19,18 +19,18 @@ ExtractedData = Union[
 ]
 
 
-class OutcomeEntities(BaseModel):
+class RecognitionOutcomeEntities(BaseModel):
     company: Optional[DisambiguatedCompany] = None
 
 
-class Outcome(BaseModel):
+class RecognitionOutcome(BaseModel):
     id: str
     last_updated: datetime
     outcome_url: str
     outcome_title: str
     documents: dict[DocumentType, Optional[str]]
     document_urls: dict[DocumentType, Optional[str]]
-    entities: OutcomeEntities
+    entities: RecognitionOutcomeEntities
     extracted_data: dict[
         DocumentType, ExtractedData
     ]  # Not fully typesafe but doesn't really matter
@@ -44,6 +44,6 @@ class Outcome(BaseModel):
             return handler(data)
         except ValidationError as e:
             print(
-                f"Outcome validation failed for {data.get('id', 'unknown')} ({data.get('outcome_url', 'unknown')})"
+                f"Recognition outcome validation failed for {data.get('id', 'unknown')} ({data.get('outcome_url', 'unknown')})"
             )
             raise

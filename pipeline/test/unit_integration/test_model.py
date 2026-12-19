@@ -1,5 +1,5 @@
 import pytest
-from pipeline.types.outcome import Outcome
+from pipeline.types.recognition_outcome import RecognitionOutcome
 from pydantic import ValidationError
 
 
@@ -19,6 +19,6 @@ def test_outcome_model_validation():
         "last_updated": None,
     }
 
-    Outcome.model_validate(valid_outcome)
+    RecognitionOutcome.model_validate(valid_outcome)
     with pytest.raises(ValidationError):
-        Outcome.model_validate(invalid_outcome)
+        RecognitionOutcome.model_validate(invalid_outcome)

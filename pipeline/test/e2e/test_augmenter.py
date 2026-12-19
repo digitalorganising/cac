@@ -37,9 +37,9 @@ test_docs = [
 async def test_augmenter(opensearch_client):
     index_for_test = indexer(opensearch_client)
     async with index_for_test(
-        "outcomes-raw", initial_docs=test_docs
+        "recognition-raw", initial_docs=test_docs
     ) as raw, index_for_test(
-        "outcomes-augmented",
+        "recognition-augmented",
         suffix=raw.suffix,
         initial_docs=[
             {
@@ -65,7 +65,7 @@ async def test_augmenter(opensearch_client):
         refs[2] = {**refs[2], "passthrough": True}
         augmenter_output = None
         for ref in refs:
-            out = await invoke_lambda("augmenter", {"ref": ref})
+            out = await invoke_lambda("recognition_augmenter", {"ref": ref})
             if ref["_id"] == test_docs[0]["id"]:
                 augmenter_output = out
         assert augmenter_output is not None

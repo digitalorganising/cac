@@ -20,14 +20,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ReactNode } from "react";
-import { EventType, OutcomeEvent } from "@/lib/types";
+import { RecognitionEvent, RecognitionEventType } from "@/lib/types";
 import { TimelineItem, TimelineItemProps } from "../timeline/timeline";
 
 type Props = {
-  event: OutcomeEvent;
+  event: RecognitionEvent;
 } & TimelineItemProps;
 
-const getIcon = (eventType: EventType): ReactNode => {
+const getIcon = (eventType: RecognitionEventType): ReactNode => {
   switch (eventType) {
     case "application_received":
       return <Inbox />;
@@ -76,7 +76,7 @@ const getIcon = (eventType: EventType): ReactNode => {
   }
 };
 
-const getColor = (eventType: EventType): string => {
+const getColor = (eventType: RecognitionEventType): string => {
   switch (eventType) {
     case "case_closed":
     case "method_decision":

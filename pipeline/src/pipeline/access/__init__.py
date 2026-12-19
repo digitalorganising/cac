@@ -1,4 +1,4 @@
-"""Access cases ("Right of Access" on GOV.UK, from 2026): a separate case type from recognition outcomes.
+"""Access outcomes ("Right of Access" on GOV.UK, from 2026): the second kind of outcome, alongside recognition outcomes.
 
 Not to be confused with `DocumentType.access_decision_or_dispute`, which is about
 access during a recognition ballot.

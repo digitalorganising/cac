@@ -1,9 +1,11 @@
 import dayjs from "dayjs";
-import { AppSearchParams } from "@/lib/search-params";
+import { RecognitionSearchParams } from "@/lib/search-params";
 import { AccordionTrigger } from "../ui/accordion";
 import CountBadge from "../ui/count-badge";
 
-export const filterLabels: Partial<Record<keyof AppSearchParams, string>> = {
+export const filterLabels: Partial<
+  Record<keyof RecognitionSearchParams, string>
+> = {
   "parties.unions": "Unions",
   "parties.employer": "Employer",
   reference: "Reference",

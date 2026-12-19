@@ -61,7 +61,7 @@ access_decision_augmented_mapping = {
 
 
 class AccessOutcome(BaseModel):
-    """All decisions for one access case, merged."""
+    """All decisions for one access outcome, merged."""
 
     id: str
     last_updated: datetime

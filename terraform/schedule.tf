@@ -1,6 +1,6 @@
-resource "aws_scheduler_schedule" "check_outcomes" {
-  name        = "check-outcomes"
-  description = "Triggers an execution of the pipeline, checking for new outcomes"
+resource "aws_scheduler_schedule" "check_recognition" {
+  name        = "check-recognition"
+  description = "Triggers an execution of the recognition pipeline, checking for new recognition outcomes"
 
   # Run between 7am and 7pm, Monday to Friday
   schedule_expression          = "cron(0 7-19 ? * MON-FRI *)"
@@ -13,7 +13,7 @@ resource "aws_scheduler_schedule" "check_outcomes" {
   }
 
   target {
-    arn      = module.pipeline_step_function.state_machine_arn
+    arn      = module.recognition_step_function.state_machine_arn
     role_arn = aws_iam_role.schedule_execution_role.arn
     input = jsonencode({
       "indexSuffix" = "1012"
@@ -23,7 +23,7 @@ resource "aws_scheduler_schedule" "check_outcomes" {
 
 resource "aws_scheduler_schedule" "check_access" {
   name        = "check-access"
-  description = "Triggers an execution of the access pipeline, checking for new access cases"
+  description = "Triggers an execution of the access pipeline, checking for new access outcomes"
 
   # Run between 7am and 7pm, Monday to Friday
   schedule_expression          = "cron(0 7-19 ? * MON-FRI *)"
@@ -69,7 +69,7 @@ data "aws_iam_policy_document" "schedule_state_machine_execution_policy" {
   statement {
     actions = ["states:StartExecution"]
     resources = [
-      module.pipeline_step_function.state_machine_arn,
+      module.recognition_step_function.state_machine_arn,
       module.access_step_function.state_machine_arn
     ]
   }

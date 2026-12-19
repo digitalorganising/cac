@@ -3,9 +3,9 @@ from . import invoke_lambda, indexer
 
 async def test_scraper_normal(opensearch_client):
     index_for_test = indexer(opensearch_client)
-    async with index_for_test("outcomes-raw") as raw:
+    async with index_for_test("recognition-raw") as raw:
         result = await invoke_lambda(
-            "scraper", {"limitItems": 1, "indexSuffix": raw.suffix}
+            "recognition_scraper", {"limitItems": 1, "indexSuffix": raw.suffix}
         )
         assert len(result) >= 1
 
@@ -46,9 +46,9 @@ test_docs = [
 
 async def test_scraper_redrive(opensearch_client):
     index_for_test = indexer(opensearch_client)
-    async with index_for_test("outcomes-raw", initial_docs=test_docs) as raw:
+    async with index_for_test("recognition-raw", initial_docs=test_docs) as raw:
         result = await invoke_lambda(
-            "scraper",
+            "recognition_scraper",
             {
                 "indexSuffix": raw.suffix,
                 "redrive": {"complete": True, "augment": False},
