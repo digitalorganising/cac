@@ -1,5 +1,5 @@
 import httpx
-from typing import Optional
+from typing import Callable, Optional
 from datetime import datetime
 from scrapy import Request
 
@@ -7,6 +7,20 @@ from .. import london_iso_date
 from ..transforms.events_machine import unterminated_states, terminal_states
 from .recognition_outcome_spider import RecognitionOutcomeSpider
 from . import govuk
+
+
+# Vercel's firewall has a Bypass rule for requests carrying this header with the
+# secret's value (terraform/vercel.tf); without it, Bot Protection challenges the
+# scraper with a 429
+API_BYPASS_HEADER = "x-cac-scraper-key"
+
+
+def bypass_headers(
+    secret_id: Optional[str], get_secret: Callable[[str], str]
+) -> dict[str, str]:
+    if not secret_id:
+        return {}
+    return {API_BYPASS_HEADER: get_secret(secret_id).strip()}
 
 
 class UpdatedRecognitionOutcomesSpider(RecognitionOutcomeSpider):
@@ -19,6 +33,11 @@ class UpdatedRecognitionOutcomesSpider(RecognitionOutcomeSpider):
     @property
     def api_base(self):
         return self.recognition_settings.get("API_BASE")
+
+    @property
+    def api_headers(self) -> dict:
+        # e.g. the Vercel firewall bypass header; empty locally
+        return self.recognition_settings.get("API_HEADERS") or {}
 
     @property
     def start_date(self):
@@ -40,7 +59,7 @@ class UpdatedRecognitionOutcomesSpider(RecognitionOutcomeSpider):
         if self.force_last_event:
             return self.force_last_event
         # API errors propagate: falling back to start_date would re-scrape everything
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, headers=self.api_headers) as client:
             params = {
                 "state": ",".join([t.value for t in terminal_states]),
                 "sort": "lastEvent-desc",
@@ -55,7 +74,7 @@ class UpdatedRecognitionOutcomesSpider(RecognitionOutcomeSpider):
             return london_iso_date(outcomes[0]["keyDates"]["lastEvent"])
 
     async def get_unterminated_outcomes(self):
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=10, headers=self.api_headers) as client:
 
             async def get_outcomes(url: str, params: Optional[dict] = None):
                 response = await client.get(url, params=params)

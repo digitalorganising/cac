@@ -29,7 +29,7 @@ GOV.UK (scrapy)
     → Next.js webapp (RECOGNITION_INDEX env)
 ```
 
-The recognition scraper also **reads** the webapp API (`API_BASE/outcomes`) to decide which recognition outcomes to re-check (unterminated ones, and the last event date: newest `keyDates.lastEvent` among terminated ones). Any API error, timeout or malformed response fails the scraper run (and so the Step Function, which alerts); it falls back to its 2014 start date only when the API answers with no outcomes. That creates a **feedback loop**: indexed `display` shape must stay compatible with what `UpdatedRecognitionOutcomesSpider` expects (`reference`, `cacUrl`, `keyDates.lastEvent`), and the API must keep accepting the query params it sends (`state`, `sort=lastEvent-desc`, `events.date.from`).
+The recognition scraper also **reads** the webapp API (`API_BASE/outcomes`) to decide which recognition outcomes to re-check (unterminated ones, and the last event date: newest `keyDates.lastEvent` among terminated ones). Any API error, timeout or malformed response fails the scraper run (and so the Step Function, which alerts); it falls back to its 2014 start date only when the API answers with no outcomes. Vercel's firewall (Bot Protection, rate limits) challenges non-browser clients with a 429, so the scraper sends an `x-cac-scraper-key` header (value in the `cac-api-bypass-key` secret, named by `API_BYPASS_SECRET`) that a Bypass rule at the top of the firewall lets through. That creates a **feedback loop**: indexed `display` shape must stay compatible with what `UpdatedRecognitionOutcomesSpider` expects (`reference`, `cacUrl`, `keyDates.lastEvent`), and the API must keep accepting the query params it sends (`state`, `sort=lastEvent-desc`, `events.date.from`).
 
 Orchestration: AWS Step Functions (`recognition-pipeline`, `terraform/state-machine/recognition-pipeline.asl.json`, schedule `check-recognition`). Scheduled runs pass `{"indexSuffix": "1012"}` so production uses suffixed indices (`recognition-raw-1012`, etc.).
 
@@ -49,7 +49,7 @@ Server-side code uses `@opensearch-project/opensearch` (`webapp/src/lib/queries/
 | `ACCESS_INDEX` | Access outcomes index for `/access` (e.g. `access-indexed-1012`) |
 | `AWS_REGION` / `AWS_ROLE_ARN` | Vercel OIDC → IAM role for Secrets Manager access |
 
-Terraform sets these on the Vercel project (`terraform/vercel.tf`). Queries run only in **server components** and route handlers (`import "server-only"`), with results cached via Next.js `"use cache: remote"` + `cacheLife("hours")`.
+Terraform sets these on the Vercel project (`terraform/vercel.tf`). It also owns the project's whole firewall (`vercel_firewall_config`): a rule added in the Vercel dashboard is removed by the next `terraform apply` unless it is copied into `vercel.tf`. The recognition scraper's Bypass rule must stay first. Queries run only in **server components** and route handlers (`import "server-only"`), with results cached via Next.js `"use cache: remote"` + `cacheLife("hours")`.
 
 The webapp reads **only the indexed indices**: `RECOGNITION_INDEX` for recognition outcomes and `ACCESS_INDEX` for `/access`. It never touches the raw or augmented indices, or `disambiguated-companies`. Those are pipeline-internal; each indexer’s job is to denormalise everything the UI needs into its `*-indexed` index.
 

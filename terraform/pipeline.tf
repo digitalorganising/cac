@@ -44,6 +44,7 @@ module "recognition_scraper" {
     OPENSEARCH_ENDPOINT           = local.opensearch_endpoint
     OPENSEARCH_CREDENTIALS_SECRET = module.opensearch_credentials.arn
     API_BASE                      = "https://${vercel_project_domain.cac_digitalorganising.domain}/api"
+    API_BYPASS_SECRET             = module.api_bypass_secret.arn
     OPENSEARCH_BATCH_SIZE         = local.opensearch_ingest_batch_size
   }
 }

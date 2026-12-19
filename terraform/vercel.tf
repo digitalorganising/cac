@@ -116,3 +116,121 @@ data "aws_iam_policy_document" "cac_webapp_vercel_role_trust" {
   }
 
 }
+
+# The project's whole firewall. Terraform owns it: rules added in the Vercel dashboard
+# are removed on the next apply unless copied here. Rules run top to bottom.
+resource "vercel_firewall_config" "cac_webapp" {
+  project_id = vercel_project.cac_webapp.id
+  enabled    = true
+
+  managed_rulesets {
+    bot_protection {
+      action = "challenge"
+      active = true
+    }
+    ai_bots {
+      active        = true
+      ai_crawlers   = { action = "deny", active = true }
+      ai_assistants = { action = "deny", active = true }
+    }
+  }
+
+  rules {
+    # Must stay first: Bot Protection otherwise challenges the recognition scraper's
+    # API calls with a 429 (secrets.tf, lambdas/recognition_scraper.py)
+    rule {
+      name        = "Recognition scraper"
+      description = "Let the recognition scraper read the outcomes API"
+      condition_group = [{
+        conditions = [
+          { type = "path", op = "pre", value = "/api/outcomes" },
+          { type = "header", key = "x-cac-scraper-key", op = "eq", value = random_password.api_bypass.result },
+        ]
+      }]
+      active = true
+      action = { action = "bypass" }
+    }
+
+    rule {
+      name            = "Rule for JA4 Digest: t13d1517h2_8daaf6152771_cb7bf5808d99"
+      description     = "Automatically created from firewall table for JA4 Digest t13d1517h2_8daaf6152771_cb7bf5808d99"
+      active          = true
+      condition_group = [{ conditions = [{ type = "ja4_digest", op = "eq", value = "t13d1517h2_8daaf6152771_cb7bf5808d99" }] }]
+      action          = { action = "challenge" }
+    }
+    rule {
+      name            = "Blanket rate limit"
+      description     = "Overall rate limit which incurs a challenge"
+      active          = true
+      condition_group = [{ conditions = [{ type = "path", op = "eq", value = "/" }] }]
+      action = {
+        action = "rate_limit"
+        rate_limit = {
+          action = "challenge"
+          algo   = "fixed_window"
+          keys   = ["ja4"]
+          limit  = 30
+          window = 60
+        }
+      }
+    }
+    rule {
+      name            = "Rule for JA4 Digest: t13d181300_e8a523a41297_43ade6aba3df"
+      description     = "Automatically created from firewall table for JA4 Digest t13d181300_e8a523a41297_43ade6aba3df"
+      active          = true
+      condition_group = [{ conditions = [{ type = "ja4_digest", op = "eq", value = "t13d181300_e8a523a41297_43ade6aba3df" }] }]
+      action          = { action = "challenge" }
+    }
+    rule {
+      name            = "Rule for JA4 Digest: t13d1516h2_8daaf6152771_d8a2da3f94cd"
+      description     = "Automatically created from firewall table for JA4 Digest t13d1516h2_8daaf6152771_d8a2da3f94cd"
+      active          = false
+      condition_group = [{ conditions = [{ type = "ja4_digest", op = "eq", value = "t13d1516h2_8daaf6152771_d8a2da3f94cd" }] }]
+      action          = { action = "deny" }
+    }
+    rule {
+      name            = "Googlebot rate limit"
+      description     = "Automatically created from firewall table for User Agent Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.8103.78 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+      active          = false
+      condition_group = [{ conditions = [{ type = "geo_as_number", op = "eq", value = "15169" }] }]
+      action = {
+        action = "rate_limit"
+        rate_limit = {
+          action = "rate_limit"
+          algo   = "fixed_window"
+          keys   = ["ja4"]
+          limit  = 1
+          window = 60
+        }
+      }
+    }
+    rule {
+      name            = "Rule for User Agent: Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0; +https://seranking.com/backlinks-crawler)"
+      description     = "Automatically created from firewall table for User Agent Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0; +https://seranking.com/backlinks-crawler)"
+      active          = false
+      condition_group = [{ conditions = [{ type = "user_agent", op = "eq", value = "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0; +https://seranking.com/backlinks-crawler)" }] }]
+      action          = { action = "deny" }
+    }
+    rule {
+      name            = "Rule for User Agent: Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)"
+      description     = "Automatically created from firewall table for User Agent Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)"
+      active          = false
+      condition_group = [{ conditions = [{ type = "user_agent", op = "eq", value = "Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)" }] }]
+      action          = { action = "challenge" }
+    }
+    rule {
+      name            = "Rule for JA4 Digest: t13d1517h2_8daaf6152771_3cbfd9057e0d"
+      description     = "Automatically created from firewall table for JA4 Digest t13d1517h2_8daaf6152771_3cbfd9057e0d"
+      active          = false
+      condition_group = [{ conditions = [{ type = "ja4_digest", op = "eq", value = "t13d1517h2_8daaf6152771_3cbfd9057e0d" }] }]
+      action          = { action = "challenge" }
+    }
+    rule {
+      name            = "Rule for JA4 Digest: t13d1517h2_8daaf6152771_dcad5a053991"
+      description     = "Automatically created from firewall table for JA4 Digest t13d1517h2_8daaf6152771_dcad5a053991"
+      active          = false
+      condition_group = [{ conditions = [{ type = "ja4_digest", op = "eq", value = "t13d1517h2_8daaf6152771_dcad5a053991" }] }]
+      action          = { action = "challenge" }
+    }
+  }
+}

@@ -154,3 +154,55 @@ async def test_last_event_raises_on_null_outcomes(monkeypatch):
     spider = make_spider(API_SETTINGS)
     with pytest.raises(TypeError):
         await spider.get_last_event()
+
+
+def capture_api_headers(monkeypatch, payload):
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers)
+        return httpx.Response(200, json=payload)
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda *args, **kwargs: real_client(*args, transport=transport, **kwargs),
+    )
+    return seen
+
+
+BYPASS_SETTINGS = {**API_SETTINGS, "API_HEADERS": {"x-cac-scraper-key": "s3cret"}}
+
+
+async def test_last_event_sends_api_headers(monkeypatch):
+    # Vercel's firewall challenges the scraper unless it sends the bypass header
+    seen = capture_api_headers(monkeypatch, {"outcomes": []})
+    await make_spider(BYPASS_SETTINGS).get_last_event()
+    assert [h.get("x-cac-scraper-key") for h in seen] == ["s3cret"]
+
+
+async def test_unterminated_sends_api_headers(monkeypatch):
+    seen = capture_api_headers(monkeypatch, {"outcomes": [], "nextPage": None})
+    [o async for o in make_spider(BYPASS_SETTINGS).get_unterminated_outcomes()]
+    assert seen and all(h.get("x-cac-scraper-key") == "s3cret" for h in seen)
+
+
+async def test_no_api_headers_by_default(monkeypatch):
+    seen = capture_api_headers(monkeypatch, {"outcomes": []})
+    await make_spider(API_SETTINGS).get_last_event()
+    assert "x-cac-scraper-key" not in seen[0]
+
+
+def test_bypass_headers_from_secret():
+    from pipeline.spider.updated_recognition_outcomes import (
+        API_BYPASS_HEADER,
+        bypass_headers,
+    )
+
+    secrets = {"arn:bypass": "s3cret\n"}
+    assert bypass_headers("arn:bypass", secrets.__getitem__) == {
+        API_BYPASS_HEADER: "s3cret"
+    }
+    assert bypass_headers(None, secrets.__getitem__) == {}

@@ -10,7 +10,9 @@ from scrapy.utils.reactor import install_reactor
 from scrapy.utils.log import configure_logging
 from scrapy import signals
 
+from pipeline.services.secrets import secrets_store
 from pipeline.spider.updated_recognition_outcomes import (
+    bypass_headers,
     UpdatedRecognitionOutcomesSpider,
 )
 from pipeline.spider.recognition_outcome_spider import (
@@ -64,6 +66,9 @@ def handler(event, context):
             },
             "RECOGNITION": {
                 "API_BASE": os.getenv("API_BASE"),
+                "API_HEADERS": bypass_headers(
+                    os.getenv("API_BYPASS_SECRET"), secrets_store.get_secret_string
+                ),
                 "START_DATE": "2014-01-01",
                 "UNTERMINATED_RECOGNITION_OUTCOMES_AGE_LIMIT": (
                     timedelta(days=age_limit_days) if age_limit_days else None
