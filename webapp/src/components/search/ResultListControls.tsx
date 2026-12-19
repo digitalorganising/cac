@@ -9,9 +9,12 @@ import {
 } from "@/components/ui/select";
 import { useAppQueryState } from "@/lib/app-query-state";
 import { SortOrder } from "@/lib/search-params";
-import { SortKey } from "@/lib/search-params";
+import { RecognitionSortKey } from "@/lib/search-params";
 
-export type SortOption = { value: `${SortKey}-${SortOrder}`; label: string };
+export type SortOption = {
+  value: `${RecognitionSortKey}-${SortOrder}`;
+  label: string;
+};
 
 export const recognitionSortOptions: SortOption[] = [
   { value: "relevance-desc", label: "Relevance" },
@@ -75,7 +78,7 @@ export default function ResultListControls({
           if (value === "relevance-desc") {
             setSort(null);
           }
-          setSort(value as `${SortKey}-${SortOrder}`);
+          setSort(value as `${RecognitionSortKey}-${SortOrder}`);
         }}
       >
         <SelectTrigger className="w-[180px]" aria-label="Sort results">

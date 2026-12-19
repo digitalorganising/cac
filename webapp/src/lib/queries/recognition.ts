@@ -1,13 +1,12 @@
 import { cacheLife } from "next/cache";
 import "server-only";
-import { SortKey } from "../search-params";
+import { RecognitionSortKey, SortOrder } from "../search-params";
 import { RecognitionOutcome } from "../types";
 import { getClient } from "./client";
 import {
   FilterOptions,
   PaginationOptions,
   QueryOptions,
-  SortOptions,
   getFilters,
   getQuery,
   recognitionIndex,
@@ -15,9 +14,10 @@ import {
 } from "./common";
 import { Bucket, facetAgg, histogramAgg, normalizeBuckets } from "./facets";
 
-export type GetRecognitionOutcomesOptions = PaginationOptions &
-  SortOptions &
-  QueryOptions &
+export type GetRecognitionOutcomesOptions = PaginationOptions & {
+  sortKey?: RecognitionSortKey;
+  sortOrder?: SortOrder;
+} & QueryOptions &
   FilterOptions;
 
 export const RECOGNITION_PAGE_SIZE = 15;
@@ -49,7 +49,7 @@ export const getRecognitionOutcomes = async (
   );
 };
 
-const getSort = (sortKey?: SortKey, sortOrder?: "asc" | "desc") => {
+const getSort = (sortKey?: RecognitionSortKey, sortOrder?: "asc" | "desc") => {
   const documentKeys = {
     lastEvent: "filter.keyDates.lastEvent",
     applicationDate: "filter.keyDates.applicationReceived",

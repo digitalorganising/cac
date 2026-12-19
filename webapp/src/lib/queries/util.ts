@@ -1,12 +1,21 @@
-import { RecognitionSearchParams, SortKey, SortOrder } from "../search-params";
+import {
+  RecognitionSearchParams,
+  RecognitionSortKey,
+  SortOrder,
+} from "../search-params";
 import { GetRecognitionOutcomesOptions } from "./recognition";
 
 export const recognitionParamsToOptions = (
   pageSize: number,
   params: RecognitionSearchParams,
 ): GetRecognitionOutcomesOptions => {
-  const [sortKey, sortOrder]: [SortKey | undefined, SortOrder | undefined] =
-    (params.sort?.split("-") as [SortKey, SortOrder]) ?? [undefined, undefined];
+  const [sortKey, sortOrder]: [
+    RecognitionSortKey | undefined,
+    SortOrder | undefined,
+  ] = (params.sort?.split("-") as [RecognitionSortKey, SortOrder]) ?? [
+    undefined,
+    undefined,
+  ];
   return {
     from: (params.page - 1) * pageSize,
     size: pageSize,

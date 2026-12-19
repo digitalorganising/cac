@@ -14,6 +14,10 @@ from . import govuk
 # scraper with a 429
 API_BYPASS_HEADER = "x-cac-scraper-key"
 
+# Recognition outcomes only: the bare /outcomes route serves both kinds and rejects
+# recognition-only params (state, events.date.from, sort=lastEvent-desc)
+RECOGNITION_OUTCOMES_PATH = "/outcomes/recognition"
+
 
 def bypass_headers(
     secret_id: Optional[str], get_secret: Callable[[str], str]
@@ -64,7 +68,9 @@ class UpdatedRecognitionOutcomesSpider(RecognitionOutcomeSpider):
                 "state": ",".join([t.value for t in terminal_states]),
                 "sort": "lastEvent-desc",
             }
-            response = await client.get(f"{self.api_base}/outcomes", params=params)
+            response = await client.get(
+                f"{self.api_base}{RECOGNITION_OUTCOMES_PATH}", params=params
+            )
             response.raise_for_status()
             outcomes = response.json()["outcomes"]
             if not isinstance(outcomes, list):
@@ -95,7 +101,9 @@ class UpdatedRecognitionOutcomesSpider(RecognitionOutcomeSpider):
                 params["events.date.from"] = (
                     datetime.now() - self.unterminated_recognition_outcomes_age_limit
                 ).strftime("%Y-%m-%d")
-            async for outcome in get_outcomes(f"{self.api_base}/outcomes", params):
+            async for outcome in get_outcomes(
+                f"{self.api_base}{RECOGNITION_OUTCOMES_PATH}", params
+            ):
                 yield outcome
 
     def request_year_list(self, year: int, last_event: datetime):

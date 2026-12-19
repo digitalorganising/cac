@@ -1,6 +1,5 @@
 import { Types as OpenSearchTypes } from "@opensearch-project/opensearch";
 import "server-only";
-import { SortKey, SortOrder } from "../search-params";
 import { getClient } from "./client";
 
 // An unset index would make OpenSearch search every index, so fail loudly instead
@@ -18,11 +17,6 @@ export const accessIndex = requiredEnv("ACCESS_INDEX");
 export type PaginationOptions = {
   from: number;
   size: number;
-};
-
-export type SortOptions = {
-  sortKey?: SortKey;
-  sortOrder?: SortOrder;
 };
 
 export type QueryOptions = {
@@ -232,16 +226,27 @@ export type SearchOutcomesRequest = {
   sort: OpenSearchTypes.Common.SortOptions[];
   /** Names the request in debug logs. */
   label: string;
+  /** dfs_query_then_fetch ranks hits from several indices on shared statistics. */
+  searchType?: "dfs_query_then_fetch";
 };
 
 /**
- * Runs a paginated search against an indexed-cases index and returns each hit's `display`.
- * Shared by every case type; callers choose the index, filters and sort.
+ * Runs a paginated search against one or more indexed outcomes indices and returns each
+ * hit's index and `display`. Callers choose the index, filters and sort.
  */
-export const searchOutcomes = async <T>(
-  { index, from, size, should, filter, sort, label }: SearchOutcomesRequest,
+export const searchOutcomeHits = async <T>(
+  {
+    index,
+    from,
+    size,
+    should,
+    filter,
+    sort,
+    label,
+    searchType,
+  }: SearchOutcomesRequest,
   debug = false,
-): Promise<{ size: number; docs: T[] }> => {
+): Promise<{ size: number; hits: { index: string; display: T }[] }> => {
   const client = await getClient();
   const body = {
     from,
@@ -250,6 +255,9 @@ export const searchOutcomes = async <T>(
     query: {
       bool: {
         should,
+        // Beside a filter, should clauses are optional unless this is set, so a text
+        // query would only rank the filtered outcomes instead of narrowing them
+        minimum_should_match: 1,
         filter,
       },
     },
@@ -262,7 +270,11 @@ export const searchOutcomes = async <T>(
     console.dir(body, { depth: null });
   }
 
-  const response = await client.search({ index, body });
+  const response = await client.search({
+    index,
+    body,
+    ...(searchType ? { search_type: searchType } : {}),
+  });
 
   if (debug) {
     console.log(`Response body (${label}):`);
@@ -276,8 +288,18 @@ export const searchOutcomes = async <T>(
 
   return {
     size: totalHits,
-    docs: response.body.hits.hits.map(
-      (hit) => (hit._source as { display: T }).display,
-    ),
+    hits: response.body.hits.hits.map((hit) => ({
+      index: hit._index,
+      display: (hit._source as { display: T }).display,
+    })),
   };
+};
+
+/** Like searchOutcomeHits, for one kind of outcome: just each hit's `display`. */
+export const searchOutcomes = async <T>(
+  request: SearchOutcomesRequest,
+  debug = false,
+): Promise<{ size: number; docs: T[] }> => {
+  const { size, hits } = await searchOutcomeHits<T>(request, debug);
+  return { size, docs: hits.map((hit) => hit.display) };
 };

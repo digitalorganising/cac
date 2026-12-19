@@ -1,6 +1,13 @@
+locals {
+  # Used instead of the project resource's name, so that project changes don't
+  # defer the IAM trust policy to apply time
+  vercel_project_name = "cac-webapp"
+}
+
 resource "vercel_project" "cac_webapp" {
-  name      = "cac-webapp"
-  framework = "nextjs"
+  name         = local.vercel_project_name
+  framework    = "nextjs"
+  node_version = "24.x" # keep in step with webapp/.nvmrc
 
   oidc_token_config = {
     enabled     = true
@@ -80,8 +87,11 @@ resource "vercel_project_domain" "cac_digitalorganizing" {
   redirect_status_code = 301
 }
 
+# A literal ID, not vercel_project.cac_webapp.team_id: depending on the project defers
+# this read to apply time whenever the project changes, which makes the OIDC
+# provider's URL unknown and forces Terraform to replace it
 data "vercel_team_config" "digitalorganising" {
-  id = vercel_project.cac_webapp.team_id
+  id = "team_sWVkxLfcmf8kWIjbZXKbLwrb"
 }
 
 resource "aws_iam_openid_connect_provider" "vercel" {
@@ -106,7 +116,7 @@ data "aws_iam_policy_document" "cac_webapp_vercel_role_trust" {
     condition {
       test     = "StringLike"
       variable = "${aws_iam_openid_connect_provider.vercel.url}:sub"
-      values   = ["owner:${data.vercel_team_config.digitalorganising.slug}:project:${vercel_project.cac_webapp.name}:environment:*"]
+      values   = ["owner:${data.vercel_team_config.digitalorganising.slug}:project:${local.vercel_project_name}:environment:*"]
     }
     condition {
       test     = "StringEquals"
