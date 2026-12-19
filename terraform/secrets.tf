@@ -28,3 +28,22 @@ module "companies_house_api_key" {
   description    = "Secret for the CAC pipeline companies house api key"
   accessor_roles = [module.company_disambiguator.role.name]
 }
+
+# Sent by the recognition scraper as x-cac-scraper-key; Vercel's firewall bypasses
+# its challenges for requests carrying it (see vercel.tf)
+module "api_bypass_secret" {
+  source         = "./modules/secret"
+  name           = "cac-api-bypass-key"
+  description    = "Header value that lets the recognition scraper past Vercel's firewall"
+  accessor_roles = [module.recognition_scraper.role.name]
+}
+
+resource "random_password" "api_bypass" {
+  length  = 48
+  special = false
+}
+
+resource "aws_secretsmanager_secret_version" "api_bypass" {
+  secret_id     = module.api_bypass_secret.arn
+  secret_string = random_password.api_bypass.result
+}
