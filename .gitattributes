@@ -1,2 +1,4 @@
 *.excalidraw linguist-generated=true
 sic_codes.json linguist-generated=true
+# Saved GOV.UK pages used as test fixtures: not our code
+pipeline/test/unit_integration/fixtures/govuk/** linguist-vendored
