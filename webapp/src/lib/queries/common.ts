@@ -255,6 +255,9 @@ export const searchOutcomeHits = async <T>(
     query: {
       bool: {
         should,
+        // Beside a filter, should clauses are optional unless this is set, so a text
+        // query would only rank the filtered outcomes instead of narrowing them
+        minimum_should_match: 1,
         filter,
       },
     },
