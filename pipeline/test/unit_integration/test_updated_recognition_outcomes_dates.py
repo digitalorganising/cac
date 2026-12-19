@@ -156,11 +156,11 @@ async def test_last_event_raises_on_null_outcomes(monkeypatch):
         await spider.get_last_event()
 
 
-def capture_api_headers(monkeypatch, payload):
+def capture_api_requests(monkeypatch, payload):
     seen = []
 
     def handler(request):
-        seen.append(request.headers)
+        seen.append(request)
         return httpx.Response(200, json=payload)
 
     transport = httpx.MockTransport(handler)
@@ -178,21 +178,21 @@ BYPASS_SETTINGS = {**API_SETTINGS, "API_HEADERS": {"x-cac-scraper-key": "s3cret"
 
 async def test_last_event_sends_api_headers(monkeypatch):
     # Vercel's firewall challenges the scraper unless it sends the bypass header
-    seen = capture_api_headers(monkeypatch, {"outcomes": []})
+    seen = capture_api_requests(monkeypatch, {"outcomes": []})
     await make_spider(BYPASS_SETTINGS).get_last_event()
-    assert [h.get("x-cac-scraper-key") for h in seen] == ["s3cret"]
+    assert [r.headers.get("x-cac-scraper-key") for r in seen] == ["s3cret"]
 
 
 async def test_unterminated_sends_api_headers(monkeypatch):
-    seen = capture_api_headers(monkeypatch, {"outcomes": [], "nextPage": None})
+    seen = capture_api_requests(monkeypatch, {"outcomes": [], "nextPage": None})
     [o async for o in make_spider(BYPASS_SETTINGS).get_unterminated_outcomes()]
-    assert seen and all(h.get("x-cac-scraper-key") == "s3cret" for h in seen)
+    assert seen and all(r.headers.get("x-cac-scraper-key") == "s3cret" for r in seen)
 
 
 async def test_no_api_headers_by_default(monkeypatch):
-    seen = capture_api_headers(monkeypatch, {"outcomes": []})
+    seen = capture_api_requests(monkeypatch, {"outcomes": []})
     await make_spider(API_SETTINGS).get_last_event()
-    assert "x-cac-scraper-key" not in seen[0]
+    assert "x-cac-scraper-key" not in seen[0].headers
 
 
 def test_bypass_headers_from_secret():
@@ -206,3 +206,11 @@ def test_bypass_headers_from_secret():
         API_BYPASS_HEADER: "s3cret"
     }
     assert bypass_headers(None, secrets.__getitem__) == {}
+
+
+async def test_calls_recognition_route(monkeypatch):
+    seen = capture_api_requests(monkeypatch, {"outcomes": [], "nextPage": None})
+    spider = make_spider(API_SETTINGS)
+    await spider.get_last_event()
+    [o async for o in spider.get_unterminated_outcomes()]
+    assert {r.url.path for r in seen} == {"/outcomes/recognition"}

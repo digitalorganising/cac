@@ -6,7 +6,8 @@ import { searchCompanies, getCompanyProfile } from "./companies_house.js";
 
 const app = new Hono();
 
-app.get("/cac/api/outcomes", outcomes);
+// Recognition outcomes only, like the real /api/outcomes/recognition
+app.get("/cac/api/outcomes/recognition", outcomes);
 app.post("/llm/chat/completions", chatCompletions);
 app.get("/ch/search/companies", searchCompanies);
 app.get("/ch/company/:company_number", getCompanyProfile);

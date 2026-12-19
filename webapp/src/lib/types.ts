@@ -174,3 +174,11 @@ export type AccessOutcome = {
     applicationReceived: string | null;
   };
 };
+
+export const outcomeTypes = ["recognition", "access"] as const;
+export type OutcomeType = (typeof outcomeTypes)[number];
+
+/** An outcome of either kind, as the combined API returns it. */
+export type Outcome =
+  | (RecognitionOutcome & { outcomeType: "recognition" })
+  | (AccessOutcome & { outcomeType: "access" });

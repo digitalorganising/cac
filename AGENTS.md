@@ -29,7 +29,7 @@ GOV.UK (scrapy)
     → Next.js webapp (RECOGNITION_INDEX env)
 ```
 
-The recognition scraper also **reads** the webapp API (`API_BASE/outcomes`) to decide which recognition outcomes to re-check (unterminated ones, and the last event date: newest `keyDates.lastEvent` among terminated ones). Any API error, timeout or malformed response fails the scraper run (and so the Step Function, which alerts); it falls back to its 2014 start date only when the API answers with no outcomes. Vercel's firewall (Bot Protection, rate limits) challenges non-browser clients with a 429, so the scraper sends an `x-cac-scraper-key` header (value in the `cac-api-bypass-key` secret, named by `API_BYPASS_SECRET`) that a Bypass rule at the top of the firewall lets through. That creates a **feedback loop**: indexed `display` shape must stay compatible with what `UpdatedRecognitionOutcomesSpider` expects (`reference`, `cacUrl`, `keyDates.lastEvent`), and the API must keep accepting the query params it sends (`state`, `sort=lastEvent-desc`, `events.date.from`).
+The recognition scraper also **reads** the webapp API (`API_BASE/outcomes/recognition`) to decide which recognition outcomes to re-check (unterminated ones, and the last event date: newest `keyDates.lastEvent` among terminated ones). Any API error, timeout or malformed response fails the scraper run (and so the Step Function, which alerts); it falls back to its 2014 start date only when the API answers with no outcomes. Vercel's firewall (Bot Protection, rate limits) challenges non-browser clients with a 429, so the scraper sends an `x-cac-scraper-key` header (value in the `cac-api-bypass-key` secret, named by `API_BYPASS_SECRET`) that a Bypass rule at the top of the firewall lets through. That creates a **feedback loop**: indexed `display` shape must stay compatible with what `UpdatedRecognitionOutcomesSpider` expects (`reference`, `cacUrl`, `keyDates.lastEvent`), and the API must keep accepting the query params it sends (`state`, `sort=lastEvent-desc`, `events.date.from`).
 
 Orchestration: AWS Step Functions (`recognition-pipeline`, `terraform/state-machine/recognition-pipeline.asl.json`, schedule `check-recognition`). Scheduled runs pass `{"indexSuffix": "1012"}` so production uses suffixed indices (`recognition-raw-1012`, etc.).
 
@@ -106,23 +106,31 @@ All query builders live in `webapp/src/lib/queries/`.
 
 ### Public API (`/api/outcomes`)
 
-`webapp/src/app/api/outcomes/route.ts` exposes the same `getRecognitionOutcomes()` logic as JSON:
+Three route handlers (`webapp/src/app/api/outcomes/`) return the same envelope, built by `outcomesEnvelope()` (`lib/api/envelope.ts`; 15 per page, page links stay on the route called):
 
 ```json
 {
   "totalResults": 1234,
-  "nextPage": "https://…/api/outcomes?page=2&…",
+  "nextPage": "https://…/api/outcomes/recognition?page=2&…",
   "previousPage": null,
-  "outcomes": [ /* RecognitionOutcome[] from display */ ]
+  "outcomes": [ /* display objects */ ]
 }
 ```
+
+| Route | Params | Items |
+|-------|--------|-------|
+| `/api/outcomes/recognition` | `recognitionSearchParamsParser` | `RecognitionOutcome` (`getRecognitionOutcomes`) |
+| `/api/outcomes/access` | `accessSearchParamsParser` | `AccessOutcome` (`getAccessOutcomes`) |
+| `/api/outcomes` | `outcomesSearchParamsParser`: `query`, `page`, `sort` (relevance, `applicationDate`, `lastUpdated`), `parties.unions`, `parties.employer`, `reference`, `debug` | `Outcome`: the `display` object plus `outcomeType` |
+
+`/api/outcomes` searches both indexed indices in one request (`getOutcomes`, `lib/queries/outcomes.ts`, `dfs_query_then_fetch` so relevance is comparable) and labels each hit from its `_index` prefix (`outcomeTypeOfIndex`). Any other param or sort, or a page below 1, is a 400 naming it (`outcomesParamsError`, checked before nuqs parsing, which would silently fall back to defaults).
 
 This API is consumed by:
 
 1. **The search UI** (could call it client-side; currently uses server-side `getRecognitionOutcomes` directly on pages)
-2. **The scraper Lambda** (`API_BASE` → `https://<vercel-domain>/api/outcomes`) for incremental re-scraping
+2. **The scraper Lambda** (`API_BASE` → `https://<vercel-domain>/api`, calling `/outcomes/recognition`) for incremental re-scraping. Calling the bare `/api/outcomes` with its recognition-only params gets a 400, so a scraper on the wrong route fails loudly
 
-Fields the scraper depends on from each `outcome` in that response: `reference`, `cacUrl`, and `keyDates.lastEvent`, plus the top-level `nextPage`. It also relies on the `state`, `sort=lastEvent-desc` and `events.date.from` query params. Breaking or renaming these breaks incremental scraping.
+Fields the scraper depends on from each recognition outcome in `/api/outcomes/recognition`'s response: `reference`, `cacUrl`, and `keyDates.lastEvent`, plus the top-level `nextPage`. It also relies on the `state`, `sort=lastEvent-desc` and `events.date.from` query params. Breaking or renaming these breaks incremental scraping.
 
 ### Pages
 

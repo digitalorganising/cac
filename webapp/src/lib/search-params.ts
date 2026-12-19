@@ -15,23 +15,30 @@ import { recognitionEventTypes, recognitionStates } from "./types";
 
 // Shared parser definitions: every case type's params are built from these.
 
-const sortKeys = [
+export const recognitionSortKeys = [
   "relevance",
   "lastEvent",
   "applicationDate",
   "concludedDate",
   "bargainingUnitSize",
 ] as const;
+// Both kinds together (/api/outcomes): only fields both indices have
+export const outcomesSortKeys = [
+  "relevance",
+  "applicationDate",
+  "lastUpdated",
+] as const;
 const sortOrders = ["asc", "desc"] as const;
 
-export type SortKey = (typeof sortKeys)[number];
+export type RecognitionSortKey = (typeof recognitionSortKeys)[number];
+export type OutcomesSortKey = (typeof outcomesSortKeys)[number];
+export type SortKey = RecognitionSortKey | OutcomesSortKey;
 export type SortOrder = (typeof sortOrders)[number];
 
 const sortPermutationsOf = <const K extends SortKey>(keys: readonly K[]) =>
   keys.flatMap((key) =>
     sortOrders.map((order): `${K}-${SortOrder}` => `${key}-${order}`),
   );
-const sortPermutations = sortPermutationsOf(sortKeys);
 
 const parseAsUniqueArrayOf = <T>(
   valueParser: ParserBuilder<T>,
@@ -67,7 +74,9 @@ const sharedParsers = {
 export const recognitionSearchParamsParser = {
   query: sharedParsers.query,
   page: sharedParsers.page,
-  sort: parseAsStringLiteral(sortPermutations).withDefault("relevance-desc"),
+  sort: parseAsStringLiteral(
+    sortPermutationsOf(recognitionSortKeys),
+  ).withDefault("relevance-desc"),
   "parties.unions": sharedParsers["parties.unions"],
   "parties.employer": sharedParsers["parties.employer"],
   reference: sharedParsers.reference,
@@ -139,6 +148,29 @@ export const accessPath = "/access";
 /** Builds a URL for the access search page. */
 export const accessUrl = (values: Partial<AccessSearchParams>) =>
   accessSearchParamsSerializer(accessPath, values);
+
+// Both kinds together (/api/outcomes): only the params they share
+export const outcomesSortPermutations = sortPermutationsOf(outcomesSortKeys);
+
+export const outcomesSearchParamsParser = {
+  query: sharedParsers.query,
+  page: sharedParsers.page,
+  sort: parseAsStringLiteral(outcomesSortPermutations).withDefault(
+    "relevance-desc",
+  ),
+  "parties.unions": sharedParsers["parties.unions"],
+  "parties.employer": sharedParsers["parties.employer"],
+  reference: sharedParsers.reference,
+  debug: sharedParsers.debug,
+};
+
+export const outcomesSearchParamsCache = createSearchParamsCache(
+  outcomesSearchParamsParser,
+);
+
+export type OutcomesSearchParams = inferParserType<
+  typeof outcomesSearchParamsParser
+>;
 
 type SingleValue<P, K extends keyof P> =
   NonNullable<P[K]> extends (infer V)[] ? V : NonNullable<P[K]>;
