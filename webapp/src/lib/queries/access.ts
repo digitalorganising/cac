@@ -9,16 +9,20 @@ import { AccessOutcome } from "../types";
 import { getClient } from "./client";
 import {
   FilterOptions,
+  type OutcomeCounts,
   PaginationOptions,
   QueryOptions,
   accessIndex,
+  bothIndices,
+  byKindAgg,
   getFilters,
   getQuery,
+  kindBucketsOf,
   searchOutcomes,
 } from "./common";
 import { Bucket, facetAgg, normalizeBuckets } from "./facets";
 
-// Access cases live in their own index, with a subset of the recognition filters.
+// Access outcomes live in their own index, with a subset of the recognition filters.
 export type AccessFilterOptions = Pick<
   FilterOptions,
   "parties.unions" | "parties.employer" | "reference"
@@ -99,13 +103,15 @@ export type AccessMultiSelectFacet =
 
 export type AccessFacets = {
   multiSelect: Record<AccessMultiSelectFacet, Bucket[]>;
+  /** Each tab's count for this search, from the same request. */
+  counts: OutcomeCounts;
 };
 
 export const getAccessFacets = async (
   options: QueryOptions & AccessFilterOptions,
   debug = false,
 ): Promise<AccessFacets> => {
-  "use cache: remote";
+  "use cache";
   cacheLife("hours");
 
   const client = await getClient();
@@ -117,26 +123,31 @@ export const getAccessFacets = async (
         should: getQuery(options),
       },
     },
-    aggs: Object.assign(
-      {},
-      ...accessMultiSelectFacetNames.map((name) => facetAgg(name, filters)),
+    aggs: byKindAgg(
+      filters,
+      Object.assign(
+        {},
+        ...accessMultiSelectFacetNames.map((name) => facetAgg(name, filters)),
+      ),
     ),
   };
   if (debug) {
     console.log("Request body (access facets):", body);
   }
-  const response = await client.search({ index: accessIndex, body });
+  const response = await client.search({ index: bothIndices, body });
   if (debug) {
     console.log("Response body (access facets):", response.body);
   }
 
+  const { counts, facets } = kindBucketsOf(response.body.aggregations);
   const buckets = normalizeBuckets(
-    response.body.aggregations ?? {},
+    facets.access ?? {},
     accessMultiSelectFacetNames,
   );
   return {
     multiSelect: Object.fromEntries(
       accessMultiSelectFacetNames.map((name) => [name, buckets[name] ?? []]),
     ) as Record<AccessMultiSelectFacet, Bucket[]>,
+    counts,
   };
 };

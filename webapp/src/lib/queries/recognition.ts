@@ -5,10 +5,14 @@ import { RecognitionOutcome } from "../types";
 import { getClient } from "./client";
 import {
   FilterOptions,
+  type OutcomeCounts,
   PaginationOptions,
   QueryOptions,
+  bothIndices,
+  byKindAgg,
   getFilters,
   getQuery,
+  kindBucketsOf,
   recognitionIndex,
   searchOutcomes,
 } from "./common";
@@ -94,6 +98,8 @@ export type RecognitionHistogramFacet =
 export type RecognitionFacets = {
   multiSelect: Record<RecognitionMultiSelectFacet, Bucket[]>;
   histogram: Record<RecognitionHistogramFacet, Bucket[]>;
+  /** Each tab's count for this search, from the same request. */
+  counts: OutcomeCounts;
 };
 
 export type GetRecognitionFacetsOptions = QueryOptions & FilterOptions;
@@ -108,7 +114,7 @@ export const getRecognitionFacets = async (
   options: GetRecognitionFacetsOptions,
   debug = false,
 ): Promise<RecognitionFacets> => {
-  "use cache: remote";
+  "use cache";
   cacheLife("hours");
 
   const client = await getClient();
@@ -120,7 +126,7 @@ export const getRecognitionFacets = async (
         should: getQuery(options),
       },
     },
-    aggs: {
+    aggs: byKindAgg(filters, {
       ...facetAgg("parties.unions", filters),
       ...facetAgg("state", filters),
       ...facetAgg("events.type", filters),
@@ -133,24 +139,25 @@ export const getRecognitionFacets = async (
         max: 250,
         interval: 5,
       }),
-    },
+    }),
   };
   if (debug) {
     console.log("Request body (facets):", body);
   }
-  const response = await client.search({ index: recognitionIndex, body });
+  const response = await client.search({ index: bothIndices, body });
 
   if (debug) {
     console.log("Response body (facets):", response.body);
   }
 
-  const aggs = response.body.aggregations;
-  const bucketedFacets = normalizeBuckets(aggs ?? {}, [
+  const { counts, facets } = kindBucketsOf(response.body.aggregations);
+  const bucketedFacets = normalizeBuckets(facets.recognition ?? {}, [
     ...recognitionMultiSelectFacetNames,
     ...recognitionHistogramFacetNames,
   ]);
   return {
     multiSelect: pick(bucketedFacets, recognitionMultiSelectFacetNames),
     histogram: pick(bucketedFacets, recognitionHistogramFacetNames),
+    counts,
   };
 };

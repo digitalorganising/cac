@@ -74,7 +74,7 @@ export default function AppliedFilters<P extends object>({
 }: AppliedFiltersProps<P>) {
   const nAppliedFilters = Object.values(filterEntries).flat().length;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2 empty:hidden">
       {(Object.entries(filterEntries) as Entries<FilterEntries>).flatMap(
         ([key, entries]) =>
           entries.map(({ value, label }) => (

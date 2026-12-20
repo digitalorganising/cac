@@ -1,3 +1,4 @@
+import TabbedSearchHeader from "@/components/TabbedSearchHeader";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Pagination,
@@ -12,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function Loading() {
   return (
     <>
+      <TabbedSearchHeader />
       <div className="mt-20 xs:mt-24 sm:mt-25" />
       <section className="container space-y-4 xs:space-y-5 sm:space-y-6 my-6 xs:my-7 sm:my-8 xs:my-16 px-0">
         <Card>

@@ -1,9 +1,7 @@
 import { ChevronDownIcon } from "@radix-ui/react-icons";
 import {
   AccessFacets,
-  GetAccessOutcomesOptions,
   accessMultiSelectFacetNames,
-  getAccessFacets,
 } from "@/lib/queries/access";
 import { accessSearchParamsCache, accessUrl } from "@/lib/search-params";
 import { Accordion } from "../ui/accordion";
@@ -69,24 +67,11 @@ async function Mobile({
 }
 
 export default function AccessFacetingControls({
-  options: {
-    query,
-    "parties.unions": unions,
-    "parties.employer": employer,
-    reference,
-  },
+  facetsPromise,
 }: {
-  options: GetAccessOutcomesOptions;
+  /** The page's facets request, which also gives its tab counts. */
+  facetsPromise: Promise<AccessFacets>;
 }) {
-  const facetsPromise = getAccessFacets(
-    {
-      query,
-      "parties.unions": unions,
-      "parties.employer": employer,
-      reference,
-    },
-    accessSearchParamsCache.get("debug"),
-  );
   return (
     <FacetingLayout
       params={accessSearchParamsCache.all()}

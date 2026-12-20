@@ -5,12 +5,21 @@ import { withOutcomeType } from "../outcome-type";
 import type { OutcomesSortKey, SortOrder } from "../search-params";
 import type { AccessOutcome, Outcome, RecognitionOutcome } from "../types";
 import {
-  accessIndex,
+  type AccessFacets,
+  type AccessFilterOptions,
+  accessMultiSelectFacetNames,
+} from "./access";
+import { getClient } from "./client";
+import {
+  type QueryOptions,
+  bothIndices,
+  byKindAgg,
   getFilters,
   getQuery,
-  recognitionIndex,
+  kindBucketsOf,
   searchOutcomeHits,
 } from "./common";
+import { facetAgg, normalizeBuckets } from "./facets";
 
 // Both kinds in one search: only fields present in both indexed mappings
 const sortFields = {
@@ -45,7 +54,7 @@ export const getOutcomes = async (
     RecognitionOutcome | AccessOutcome
   >(
     {
-      index: `${recognitionIndex},${accessIndex}`,
+      index: bothIndices,
       from,
       size,
       should: getQuery(queryOptions),
@@ -57,4 +66,41 @@ export const getOutcomes = async (
     debug,
   );
   return { size: total, docs: hits.map(withOutcomeType) };
+};
+
+/**
+ * Facets for All: the unions facet, over both indices (both mappings have it), and each
+ * tab's count.
+ */
+export const getOutcomesFacets = async (
+  options: QueryOptions & AccessFilterOptions,
+  debug = false,
+): Promise<AccessFacets> => {
+  "use cache";
+  cacheLife("hours");
+
+  const client = await getClient();
+  const filters = getFilters(options);
+  const body = {
+    size: 0,
+    query: { bool: { should: getQuery(options) } },
+    aggs: Object.assign(
+      byKindAgg(filters),
+      ...accessMultiSelectFacetNames.map((name) => facetAgg(name, filters)),
+    ),
+  };
+  if (debug) {
+    console.log("Request body (outcomes facets):", JSON.stringify(body));
+  }
+  const response = await client.search({ index: bothIndices, body });
+  const buckets = normalizeBuckets(
+    response.body.aggregations ?? {},
+    accessMultiSelectFacetNames,
+  );
+  return {
+    multiSelect: Object.fromEntries(
+      accessMultiSelectFacetNames.map((name) => [name, buckets[name] ?? []]),
+    ) as AccessFacets["multiSelect"],
+    counts: kindBucketsOf(response.body.aggregations).counts,
+  };
 };

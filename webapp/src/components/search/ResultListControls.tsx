@@ -1,5 +1,6 @@
 "use client";
 
+import { parseAsStringLiteral } from "nuqs";
 import {
   Select,
   SelectContent,
@@ -7,12 +8,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAppQueryState } from "@/lib/app-query-state";
-import { SortOrder } from "@/lib/search-params";
-import { RecognitionSortKey } from "@/lib/search-params";
+import { useNavigatingQueryState } from "@/lib/app-query-state";
+import { type SortKey, type SortOrder } from "@/lib/search-params";
 
 export type SortOption = {
-  value: `${RecognitionSortKey}-${SortOrder}`;
+  value: `${SortKey}-${SortOrder}`;
   label: string;
 };
 
@@ -62,7 +62,11 @@ export default function ResultListControls({
   defaultSortLabel = "Last updated (newest to oldest)",
   children,
 }: Props) {
-  const [sort, setSort] = useAppQueryState("sort");
+  // Parsed with this page's own sort options, so only those can be written
+  const [, setSort] = useNavigatingQueryState(
+    "sort",
+    parseAsStringLiteral(sortOptions.map(({ value }) => value)),
+  );
 
   return (
     <div className="flex justify-center items-center md:justify-end pl-2">
@@ -75,10 +79,10 @@ export default function ResultListControls({
         form="outcomes-search-form"
         name="sort"
         onValueChange={(value) => {
-          if (value === "relevance-desc") {
-            setSort(null);
-          }
-          setSort(value as `${RecognitionSortKey}-${SortOrder}`);
+          const option = sortOptions.find((o) => o.value === value);
+          setSort(
+            !option || option.value === "relevance-desc" ? null : option.value,
+          );
         }}
       >
         <SelectTrigger className="w-[180px]" aria-label="Sort results">

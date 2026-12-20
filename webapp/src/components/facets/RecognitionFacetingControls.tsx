@@ -1,7 +1,4 @@
-import {
-  GetRecognitionFacetsOptions,
-  getRecognitionFacets,
-} from "@/lib/queries/recognition";
+import { RecognitionFacets } from "@/lib/queries/recognition";
 import {
   recognitionSearchParamsCache,
   recognitionUrl,
@@ -11,14 +8,11 @@ import FacetingLayout from "./FacetingLayout";
 import MobileControls from "./MobileControls";
 
 type Props = {
-  options: GetRecognitionFacetsOptions;
+  /** The page's facets request, which also gives its tab counts. */
+  facetsPromise: Promise<RecognitionFacets>;
 };
 
-export default function RecognitionFacetingControls({ options }: Props) {
-  const facetsPromise = getRecognitionFacets(
-    options,
-    recognitionSearchParamsCache.get("debug"),
-  );
+export default function RecognitionFacetingControls({ facetsPromise }: Props) {
   return (
     <FacetingLayout
       params={recognitionSearchParamsCache.all()}

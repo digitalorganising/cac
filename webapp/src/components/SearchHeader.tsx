@@ -1,59 +1,46 @@
-"use client";
-
 import Form from "next/form";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { accessPath } from "@/lib/search-params";
+import { ReactNode } from "react";
+import { type OutcomeTab, searchPlaceholders } from "@/lib/outcome-tabs";
+import { accessPath, outcomesPath, recognitionPath } from "@/lib/search-params";
 import SearchInputs from "./SearchInputs";
 
-type SearchSection = {
-  title: string;
-  /** The search page the form submits to (and the title links to). */
-  path: string;
-  placeholder: string;
-  submitLabel: string;
+const tabPaths: Record<OutcomeTab, string> = {
+  all: outcomesPath,
+  recognition: recognitionPath,
+  access: accessPath,
 };
 
-const outcomesSection: SearchSection = {
-  title: "CAC Outcomes",
-  path: "/",
-  placeholder: "Search outcomes...",
-  submitLabel: "Search outcomes",
+type Props = {
+  /** The search page showing this header; without one there are no tabs. */
+  tab?: OutcomeTab;
+  /** Rendered directly above the form, at the form's width. */
+  tabs?: ReactNode;
 };
 
-const accessSection: SearchSection = {
-  title: "CAC Access",
-  path: accessPath,
-  placeholder: "Search access cases...",
-  submitLabel: "Search cases",
-};
-
-const sectionFor = (pathname: string): SearchSection =>
-  pathname === accessPath || pathname.startsWith(`${accessPath}/`)
-    ? accessSection
-    : outcomesSection;
-
-/** The page title and search form; searches stay within the current section. */
-export default function SearchHeader() {
-  const section = sectionFor(usePathname());
+/** The page title, the tabs and the search form, which submits to the current tab. */
+export default function SearchHeader({ tab, tabs }: Props) {
+  const wording = tab ?? "all";
   return (
     <>
       <h1 className="text-5xl font-extrabold text-center">
-        <Link href={section.path}>{section.title}</Link>
+        <Link href={outcomesPath}>CAC Outcomes</Link>
       </h1>
-      <Form
-        key={section.path}
-        action={section.path}
-        className="mt-8 xs:mt-12 max-w-2xl mx-auto"
-        id="outcomes-search-form"
-      >
-        <div className="flex flex-col max-xs:space-y-2 xs:flex-row xs:space-x-2 ">
-          <SearchInputs
-            placeholder={section.placeholder}
-            submitLabel={section.submitLabel}
-          />
-        </div>
-      </Form>
+      <div className="my-8 xs:my-12 max-w-2xl mx-auto space-y-2">
+        {tabs}
+        <Form
+          key={wording}
+          action={tabPaths[wording]}
+          id="outcomes-search-form"
+        >
+          <div className="flex flex-col max-xs:space-y-2 xs:flex-row xs:space-x-2 ">
+            <SearchInputs
+              placeholder={searchPlaceholders[wording]}
+              submitLabel="Search outcomes"
+            />
+          </div>
+        </Form>
+      </div>
     </>
   );
 }

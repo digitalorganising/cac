@@ -1,5 +1,8 @@
 import { Types as OpenSearchTypes } from "@opensearch-project/opensearch";
 import "server-only";
+import type { OutcomeTab } from "../outcome-tabs";
+import { outcomeTypeOfIndex } from "../outcome-type";
+import type { OutcomeType } from "../types";
 import { getClient } from "./client";
 
 // An unset index would make OpenSearch search every index, so fail loudly instead
@@ -13,6 +16,9 @@ const requiredEnv = (name: string): string => {
 
 export const recognitionIndex = requiredEnv("RECOGNITION_INDEX");
 export const accessIndex = requiredEnv("ACCESS_INDEX");
+
+/** Both indexed indices, for searches over both kinds (All, facet counts). */
+export const bothIndices = `${recognitionIndex},${accessIndex}`;
 
 export type PaginationOptions = {
   from: number;
@@ -216,6 +222,44 @@ export const getQuery = ({ query }: QueryOptions) =>
     : [{ match_all: {} }];
 
 type QueryContainer = OpenSearchTypes.Common_QueryDsl.QueryContainer;
+type Aggregate = OpenSearchTypes.Common_Aggregations.Aggregate;
+
+export type OutcomeCounts = Record<OutcomeTab, number>;
+
+type KindBucket = Record<string, Aggregate> & {
+  key: string;
+  matching: { doc_count: number };
+};
+
+/**
+ * Splits a facet request on both indices by kind, with a terms aggregation on `_index`
+ * (Bonsai can aggregate on `_index` but matches nothing when queried on it). In each kind's
+ * bucket, `matching` counts the outcomes the page's filters match, for the tabs, and `aggs`
+ * (a one-kind page's facets) are computed over that kind only.
+ */
+export const byKindAgg = (
+  filters: QueryContainer[],
+  aggs: Record<string, unknown> = {},
+) => ({
+  byKind: {
+    terms: { field: "_index", size: 10 },
+    aggs: { matching: { filter: { bool: { filter: filters } } }, ...aggs },
+  },
+});
+
+/** Each tab's count, and each kind's facet aggregations, from a byKindAgg response. */
+export const kindBucketsOf = (aggregations?: Record<string, Aggregate>) => {
+  const counts: OutcomeCounts = { all: 0, recognition: 0, access: 0 };
+  const facets: Partial<Record<OutcomeType, Record<string, Aggregate>>> = {};
+  const byKind = aggregations?.byKind as { buckets: KindBucket[] } | undefined;
+  for (const bucket of byKind?.buckets ?? []) {
+    const type = outcomeTypeOfIndex(bucket.key);
+    counts[type] += bucket.matching.doc_count;
+    counts.all += bucket.matching.doc_count;
+    facets[type] = bucket;
+  }
+  return { counts, facets };
+};
 
 export type SearchOutcomesRequest = {
   index: string;
@@ -229,6 +273,25 @@ export type SearchOutcomesRequest = {
   /** dfs_query_then_fetch ranks hits from several indices on shared statistics. */
   searchType?: "dfs_query_then_fetch";
 };
+
+/** The query every outcomes search runs: the text query (required) within the filters. */
+export const outcomesQuery = (
+  should: QueryContainer[],
+  filter: QueryContainer[],
+): QueryContainer => ({
+  bool: {
+    should,
+    // Beside a filter, should clauses are optional unless this is set, so a text
+    // query would only rank the filtered outcomes instead of narrowing them
+    minimum_should_match: 1,
+    filter,
+  },
+});
+
+type HitsTotal = number | { value: number } | undefined;
+
+export const totalHitsOf = (total: HitsTotal): number =>
+  typeof total === "number" ? total : (total?.value ?? 0);
 
 /**
  * Runs a paginated search against one or more indexed outcomes indices and returns each
@@ -252,15 +315,7 @@ export const searchOutcomeHits = async <T>(
     from,
     size,
     track_total_hits: true,
-    query: {
-      bool: {
-        should,
-        // Beside a filter, should clauses are optional unless this is set, so a text
-        // query would only rank the filtered outcomes instead of narrowing them
-        minimum_should_match: 1,
-        filter,
-      },
-    },
+    query: outcomesQuery(should, filter),
     sort,
     _source: ["display"],
   };
@@ -281,13 +336,8 @@ export const searchOutcomeHits = async <T>(
     console.dir(response.body);
   }
 
-  const totalHits =
-    typeof response.body.hits.total === "number"
-      ? response.body.hits.total
-      : (response.body.hits.total?.value ?? 0);
-
   return {
-    size: totalHits,
+    size: totalHitsOf(response.body.hits.total),
     hits: response.body.hits.hits.map((hit) => ({
       index: hit._index,
       display: (hit._source as { display: T }).display,
