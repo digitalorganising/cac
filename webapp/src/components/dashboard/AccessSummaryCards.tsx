@@ -27,6 +27,7 @@ export default function AccessSummaryCards({ data }: Props) {
         title="Avg. Duration (Pending)"
         duration={data?.averagePendingDuration}
         colorClass={stateTextColors.pending}
+        className="col-span-2 md:col-span-1"
       />
     </>
   );

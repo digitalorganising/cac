@@ -9,13 +9,16 @@ function StatCard({
   title,
   children,
   className,
+  cardClassName,
 }: {
   title: string;
   children?: React.ReactNode;
+  /** For the number or duration */
   className: string;
+  cardClassName?: string;
 }) {
   return (
-    <Card className="group-hover:shadow-sm h-full">
+    <Card className={cn("group-hover:shadow-sm h-full", cardClassName)}>
       <CardContent className="py-4 xs:py-6 h-full">
         <div className="flex flex-col items-center justify-center space-y-1 xs:space-y-2 h-full">
           <div className={cn("font-extrabold", className)}>
@@ -57,14 +60,21 @@ export function DurationCard({
   title,
   duration,
   colorClass,
+  className,
 }: {
   title: string;
   /** Seconds */
   duration?: number;
   colorClass: string;
+  /** For the card, e.g. its grid placement */
+  className?: string;
 }) {
   return (
-    <StatCard title={title} className={cn("text-2xl sm:text-3xl", colorClass)}>
+    <StatCard
+      title={title}
+      className={cn("text-2xl sm:text-3xl", colorClass)}
+      cardClassName={className}
+    >
       {duration !== undefined ? formatSecondsDuration(duration) : undefined}
     </StatCard>
   );
