@@ -7,12 +7,14 @@ import { tabsListClassName, tabsTriggerClassName } from "@/components/ui/tabs";
 import { type OutcomeTab, outcomeTabs, tabLabels } from "@/lib/outcome-tabs";
 import { cn } from "@/lib/utils";
 
-type Props = {
-  active: OutcomeTab;
+type Props<Tab extends OutcomeTab> = {
+  active: Tab;
+  /** The tabs to show, in order; all three by default. */
+  tabs?: readonly Tab[];
   /** Each tab's URL; switching tabs is navigation. */
-  hrefs: Record<OutcomeTab, string>;
+  hrefs: Record<Tab, string>;
   /** Left out until a page has reported them. */
-  counts?: Record<OutcomeTab, number>;
+  counts?: Record<Tab, number>;
   /** The counts are from an earlier search, shown until this one's arrive. */
   stale?: boolean;
 };
@@ -25,23 +27,29 @@ const isPlainClick = (event: MouseEvent) =>
   !event.shiftKey &&
   !event.altKey;
 
+const gridColumns: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+};
+
 /**
- * All · Recognition · Access, always as wide as the search form below it. Each tab is a
- * page, so these are navigation links styled as shadcn tabs, not ARIA tabs. A clicked tab
- * shows as active straight away, while its page loads.
+ * All · Recognition · Access (or the given subset), as wide as their container. Each tab
+ * is a page, so these are navigation links styled as shadcn tabs, not ARIA tabs. A clicked
+ * tab shows as active straight away, while its page loads.
  */
-export default function OutcomeTabs({
+export default function OutcomeTabs<Tab extends OutcomeTab>({
   active,
+  tabs = outcomeTabs as readonly OutcomeTab[] as readonly Tab[],
   hrefs,
   counts,
   stale = false,
-}: Props) {
+}: Props<Tab>) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   // Holds the clicked tab until the navigation's transition completes, then follows `active`
   const [shown, setShown] = useOptimistic(active);
 
-  const navigate = (tab: OutcomeTab) => (event: MouseEvent) => {
+  const navigate = (tab: Tab) => (event: MouseEvent) => {
     if (!isPlainClick(event)) {
       return;
     }
@@ -55,9 +63,13 @@ export default function OutcomeTabs({
   return (
     <nav
       aria-label="Outcome type"
-      className={cn(tabsListClassName, "grid w-full h-auto grid-cols-3")}
+      className={cn(
+        tabsListClassName,
+        "grid w-full h-auto",
+        gridColumns[tabs.length],
+      )}
     >
-      {outcomeTabs.map((tab) => (
+      {tabs.map((tab) => (
         <Link
           key={tab}
           href={hrefs[tab]}

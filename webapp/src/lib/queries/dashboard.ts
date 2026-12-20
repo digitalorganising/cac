@@ -4,7 +4,12 @@ import "server-only";
 import { StateCategory } from "@/components/timeline/types";
 import { getStateCategory } from "../utils";
 import { getClient } from "./client";
-import { FilterOptions, getFilters, recognitionIndex } from "./common";
+import {
+  FilterOptions,
+  accessIndex,
+  getFilters,
+  recognitionIndex,
+} from "./common";
 import { getFacetProps } from "./facets";
 
 /** OpenSearch SDK bucket types omit nested sub-aggregations — extend when parsing. */
@@ -58,6 +63,12 @@ export type BargainingUnitSizeVsTurnoutData = {
   turnout: number;
   title: string;
   success: boolean;
+}[];
+
+/** Every access outcome is pending: none has a decision yet. */
+export type AccessApplicationsPerUnionData = {
+  union: string;
+  pending: number;
 }[];
 
 export type ApplicationsReceivedPerMonthData = {
@@ -302,6 +313,18 @@ const createTimeToConclusionRequest = () => ({
   },
 });
 
+const applicationsPerMonthAgg = (min?: string) => ({
+  applicationsPerMonth: {
+    date_histogram: {
+      field: "filter.keyDates.applicationReceived",
+      calendar_interval: "month",
+      format: "yyyy-MM-dd",
+      min_doc_count: 0,
+      extended_bounds: min ? { min, max: "now" } : { max: "now" },
+    },
+  },
+});
+
 const createApplicationsReceivedPerMonthRequest = () => {
   const threeYearsAgo = new Date();
   threeYearsAgo.setFullYear(threeYearsAgo.getFullYear() - 3);
@@ -316,20 +339,7 @@ const createApplicationsReceivedPerMonthRequest = () => {
         },
       },
     },
-    aggs: {
-      applicationsPerMonth: {
-        date_histogram: {
-          field: "filter.keyDates.applicationReceived",
-          calendar_interval: "month",
-          format: "yyyy-MM-dd",
-          min_doc_count: 0,
-          extended_bounds: {
-            min: threeYearsAgoISO,
-            max: "now",
-          },
-        },
-      },
-    },
+    aggs: applicationsPerMonthAgg(threeYearsAgoISO),
   };
 };
 
@@ -433,6 +443,38 @@ const createBargainingUnitSizeVsTurnoutRequest = () => ({
   ],
 });
 
+/** Average time since application of the outcomes matching `filter`, as of now. */
+const pendingDurationAgg = (filter: Record<string, unknown>) => ({
+  filter,
+  aggs: {
+    avgDuration: {
+      scripted_metric: {
+        init_script: "state.duration = 0L; state.count = 0;",
+        map_script: `
+          ZoneId london = ZoneId.of("Europe/London");
+          ZonedDateTime applicationReceived = doc['filter.keyDates.applicationReceived'].value.withZoneSameInstant(london);
+          long duration = params.now - applicationReceived.toEpochSecond();
+          state.duration += duration;
+          state.count += 1;
+        `,
+        combine_script: "return state;",
+        reduce_script: `
+          long total = 0L;
+          long count = 0;
+          for (shardResult in states) {
+            total += shardResult.duration;
+            count += shardResult.count;
+          }
+          return count > 0 ? total / count : null;
+        `,
+        params: {
+          now: Math.floor(Date.now() / 1000),
+        },
+      },
+    },
+  },
+});
+
 const createAverageDurationsRequest = () => ({
   size: 0,
   aggs: {
@@ -458,40 +500,11 @@ const createAverageDurationsRequest = () => ({
         },
       },
     },
-    pending: {
-      filter: {
-        term: {
-          "filter.durations.overall.relation": "gte",
-        },
+    pending: pendingDurationAgg({
+      term: {
+        "filter.durations.overall.relation": "gte",
       },
-      aggs: {
-        avgDuration: {
-          scripted_metric: {
-            init_script: "state.duration = 0L; state.count = 0;",
-            map_script: `
-              ZoneId london = ZoneId.of("Europe/London");
-              ZonedDateTime applicationReceived = doc['filter.keyDates.applicationReceived'].value.withZoneSameInstant(london);
-              long duration = params.now - applicationReceived.toEpochSecond();
-              state.duration += duration;
-              state.count += 1;
-            `,
-            combine_script: "return state;",
-            reduce_script: `
-              long total = 0L;
-              long count = 0;
-              for (shardResult in states) {
-                total += shardResult.duration;
-                count += shardResult.count;
-              }
-              return count > 0 ? total / count : null;
-            `,
-            params: {
-              now: Math.floor(Date.now() / 1000),
-            },
-          },
-        },
-      },
-    },
+    }),
   },
 });
 
@@ -741,16 +754,17 @@ const parseRecognitionToMethodAgreedResponse = (
   return buckets;
 };
 
+const parsePendingDuration = (aggs?: Record<string, unknown>) =>
+  (aggs?.pending as { avgDuration?: { value?: number } } | undefined)
+    ?.avgDuration?.value;
+
 const parseAverageDurationsResponse = (
   response: OpenSearchTypes.Core_Msearch.ResponseItem,
 ): AverageDurations => {
   const body = isSearchResponse(response) ? response : undefined;
   const aggs = body?.aggregations;
 
-  const pendingAgg = aggs?.pending as
-    | { avgDuration?: { doc_count?: number; value?: number } }
-    | undefined;
-  const pendingAverageDuration = pendingAgg?.avgDuration?.value;
+  const pendingAverageDuration = parsePendingDuration(aggs);
 
   const completedAgg = aggs?.completed as {
     byState?: OpenSearchTypes.Common_Aggregations.StringTermsAggregate;
@@ -861,6 +875,99 @@ export async function getAllDashboardData(
     topIndustrialSections: parseTopIndustrialSectionsResponse(responses[8]),
     recognitionToMethodAgreed: parseRecognitionToMethodAgreedResponse(
       responses[9],
+    ),
+  };
+}
+
+// Access outcomes: no states yet, so every one counts as pending.
+const createAccessApplicationsPerUnionRequest = () => ({
+  size: 0,
+  aggs: {
+    unions: {
+      terms: {
+        field: "facet.parties.unions",
+        size: 50,
+      },
+    },
+  },
+});
+
+// Every month since the first access outcome (published only from 2026)
+const createAccessApplicationsReceivedPerMonthRequest = () => ({
+  size: 0,
+  aggs: applicationsPerMonthAgg(),
+});
+
+const createAccessSummaryRequest = () => ({
+  size: 0,
+  track_total_hits: true,
+  aggs: {
+    pending: pendingDurationAgg({
+      exists: { field: "filter.keyDates.applicationReceived" },
+    }),
+  },
+});
+
+const parseAccessApplicationsPerUnionResponse = (
+  response: OpenSearchTypes.Core_Msearch.ResponseItem,
+): AccessApplicationsPerUnionData => {
+  const body = isSearchResponse(response) ? response : undefined;
+  const unionsAgg = body?.aggregations
+    ?.unions as OpenSearchTypes.Common_Aggregations.StringTermsAggregate;
+  return stringTermsBuckets(unionsAgg?.buckets).map((bucket) => ({
+    union: getFacetProps(bucket.key).value.toString(),
+    pending: bucket.doc_count,
+  }));
+};
+
+export type AccessSummary = {
+  applications: number;
+  pending: number;
+  /** Seconds since application, averaged over pending access outcomes. */
+  averagePendingDuration?: number;
+};
+
+const parseAccessSummaryResponse = (
+  response: OpenSearchTypes.Core_Msearch.ResponseItem,
+): AccessSummary => {
+  const body = isSearchResponse(response) ? response : undefined;
+  const total = body?.hits.total;
+  const applications = typeof total === "number" ? total : (total?.value ?? 0);
+  return {
+    applications,
+    pending: applications,
+    averagePendingDuration: parsePendingDuration(body?.aggregations),
+  };
+};
+
+export type AccessDashboardData = {
+  summary: AccessSummary;
+  applicationsPerUnion: AccessApplicationsPerUnionData;
+  applicationsReceivedPerMonth: ApplicationsReceivedPerMonthData;
+};
+
+export async function getAccessDashboardData(): Promise<AccessDashboardData> {
+  "use cache";
+  cacheLife("hours");
+
+  const client = await getClient();
+  const msearchResponse = await client.msearch({
+    body: [
+      { index: accessIndex },
+      createAccessSummaryRequest(),
+      { index: accessIndex },
+      createAccessApplicationsPerUnionRequest(),
+      { index: accessIndex },
+      createAccessApplicationsReceivedPerMonthRequest(),
+    ],
+  });
+
+  const responses = msearchResponse.body.responses;
+  return {
+    summary: parseAccessSummaryResponse(responses[0]),
+    applicationsPerUnion: parseAccessApplicationsPerUnionResponse(responses[1]),
+    applicationsReceivedPerMonth: parseApplicationsReceivedPerMonthResponse(
+      responses[2],
     ),
   };
 }
