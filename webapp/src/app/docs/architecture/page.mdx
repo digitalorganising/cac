@@ -23,6 +23,10 @@ Once the data is extracted, it's transformed into the event-based format with a 
 
 ![The state machine diagram for this project](/assets/event_state_diagram.png)
 
+### Access outcomes
+
+Access outcomes have their own, much simpler pipeline: a scraper, augmenter and indexer, with their own Step Function and index. There's no LLM extraction, state machine or company disambiguation (yet) - just the parties and the date the application was received.
+
 ### Company disambiguation
 
 The pipeline uses the [**Companies House API**](https://developer.companieshouse.gov.uk/) to find companies house entries for the companies in the decisions.

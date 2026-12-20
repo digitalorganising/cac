@@ -1,6 +1,6 @@
 # CAC outcomes
 
-This is a tool for looking at statutory trade union recognition outcomes in the UK.
+This is a tool for looking at statutory trade union recognition and access outcomes in the UK.
 
 - [The thing](https://cac.digitalorganis.ing)
 - [The docs](https://cac.digitalorganis.ing/docs)
