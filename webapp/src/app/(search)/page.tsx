@@ -8,6 +8,7 @@ import OutcomePagination from "@/components/search/OutcomePagination";
 import ResultListControls, {
   SortOption,
 } from "@/components/search/ResultListControls";
+import ResultsSkeleton from "@/components/search/ResultsSkeleton";
 import { outcomesParamsToOptions } from "@/lib/api/outcomes-params";
 import { outcomesHrefs } from "@/lib/outcome-hrefs";
 import { getOutcomes, getOutcomesFacets } from "@/lib/queries/outcomes";
@@ -58,7 +59,20 @@ export async function generateMetadata({
 }
 
 /** All: recognition and access outcomes together. */
-export default async function Home({
+export default function Home({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  // searchParams are read below a Suspense boundary, so links to this page share one prefetched shell.
+  return (
+    <Suspense fallback={<ResultsSkeleton />}>
+      <HomeResults searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function HomeResults({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;

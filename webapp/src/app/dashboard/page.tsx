@@ -18,23 +18,28 @@ import {
   TimeToConclusionChart,
   TopIndustrialSectionsChart,
 } from "@/components/dashboard/dashboard-charts";
-import { getAllDashboardData } from "@/lib/queries/dashboard";
+import {
+  type DashboardData,
+  getAllDashboardData,
+} from "@/lib/queries/dashboard";
 import { recognitionSearchParamsCache } from "@/lib/search-params";
 
 export const metadata = {
   title: "Recognition dashboard",
 };
 
-export default async function Dashboard({
+export default function Dashboard({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const params = await recognitionSearchParamsCache.parse(searchParams);
-  const unions = params["parties.unions"];
-  const hasUnionFilter = unions.length > 0;
-  const dashboardDataPromise = getAllDashboardData(
-    hasUnionFilter ? { "parties.unions": unions } : {},
+  // The union filter comes from the URL, so it is only awaited below Suspense
+  // boundaries: links to the dashboard then share one prefetched shell.
+  const unions = recognitionSearchParamsCache
+    .parse(searchParams)
+    .then((params) => params["parties.unions"]);
+  const dashboardDataPromise = unions.then((unions) =>
+    getAllDashboardData(unions.length > 0 ? { "parties.unions": unions } : {}),
   );
 
   return (
@@ -46,7 +51,7 @@ export default async function Dashboard({
       <div className="mt-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6">
           <Suspense fallback={<CategoryCountCardsClient data={undefined} />}>
-            <CategoryCountCards
+            <FilteredCategoryCountCards
               promise={dashboardDataPromise}
               unions={unions}
             />
@@ -55,28 +60,17 @@ export default async function Dashboard({
             <AverageDurationCards promise={dashboardDataPromise} />
           </Suspense>
         </div>
-        <DashboardUnionFilter unions={unions} />
+        <Suspense fallback={<DashboardUnionFilter unions={[]} />}>
+          <UnionFilter unions={unions} />
+        </Suspense>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6">
-          {!hasUnionFilter && (
-            <>
-              <DashboardCard
-                className="col-span-2"
-                title="Applications per Union"
-                description="Breakdown of applications by union, showing successful, unsuccessful, pending, and withdrawn outcomes"
-              >
-                <ApplicationsPerUnionChart promise={dashboardDataPromise} />
-              </DashboardCard>
-              <DashboardCard
-                className="col-span-2"
-                title="Applications by total membership"
-                description="Number of applications by each union, normalized by membership size (per 1000 members)."
-              >
-                <ApplicationsPerUnionPer1000MembersChart
-                  promise={dashboardDataPromise}
-                />
-              </DashboardCard>
-            </>
-          )}
+          <Suspense
+            fallback={<CrossUnionCharts promise={dashboardDataPromise} />}
+          >
+            <UnlessFiltered unions={unions}>
+              <CrossUnionCharts promise={dashboardDataPromise} />
+            </UnlessFiltered>
+          </Suspense>
           <DashboardCard
             className="col-span-2"
             title="Applications Received Per Month"
@@ -128,6 +122,54 @@ export default async function Dashboard({
           </DashboardCard>
         </div>
       </div>
+    </>
+  );
+}
+
+type Unions = Promise<string[]>;
+
+async function FilteredCategoryCountCards({
+  promise,
+  unions,
+}: {
+  promise: Promise<DashboardData>;
+  unions: Unions;
+}) {
+  return <CategoryCountCards promise={promise} unions={await unions} />;
+}
+
+async function UnionFilter({ unions }: { unions: Unions }) {
+  return <DashboardUnionFilter unions={await unions} />;
+}
+
+/** Cross-union comparisons are hidden while a union filter is applied. */
+async function UnlessFiltered({
+  unions,
+  children,
+}: {
+  unions: Unions;
+  children: React.ReactNode;
+}) {
+  return (await unions).length > 0 ? null : children;
+}
+
+function CrossUnionCharts({ promise }: { promise: Promise<DashboardData> }) {
+  return (
+    <>
+      <DashboardCard
+        className="col-span-2"
+        title="Applications per Union"
+        description="Breakdown of applications by union, showing successful, unsuccessful, pending, and withdrawn outcomes"
+      >
+        <ApplicationsPerUnionChart promise={promise} />
+      </DashboardCard>
+      <DashboardCard
+        className="col-span-2"
+        title="Applications by total membership"
+        description="Number of applications by each union, normalized by membership size (per 1000 members)."
+      >
+        <ApplicationsPerUnionPer1000MembersChart promise={promise} />
+      </DashboardCard>
     </>
   );
 }
