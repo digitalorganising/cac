@@ -1,45 +1,12 @@
-import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
 import { CategoryCounts } from "@/lib/queries/dashboard";
 import { recognitionUrl } from "@/lib/search-params";
-import { cn } from "@/lib/utils";
-import { Skeleton } from "../ui/skeleton";
+import { CountCard } from "./StatCards";
+import { stateTextColors } from "./state-colors";
 
 type Props = {
   data?: CategoryCounts;
   unions?: string[];
 };
-
-function CountCard({
-  title,
-  count,
-  colorClass,
-  href,
-}: {
-  title: string;
-  count?: number;
-  colorClass: string;
-  href: string;
-}) {
-  return (
-    <Link href={href} className="group">
-      <Card className="group-hover:shadow-sm">
-        <CardContent className="py-4 xs:py-6 h-full">
-          <div className="flex flex-col items-center justify-center space-y-1 xs:space-y-2 h-full">
-            <div
-              className={cn(`text-4xl sm:text-5xl font-extrabold`, colorClass)}
-            >
-              {count?.toLocaleString() ?? <Skeleton className="w-full h-10" />}
-            </div>
-            <div className="text-xs xs:text-sm font-medium text-muted-foreground">
-              {title}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
-  );
-}
 
 export default function CategoryCountCards({ data, unions = [] }: Props) {
   const unionParams = unions.length > 0 ? { "parties.unions": unions } : {};
@@ -49,7 +16,7 @@ export default function CategoryCountCards({ data, unions = [] }: Props) {
       <CountCard
         title="Successful"
         count={data?.successful}
-        colorClass="text-green-600 dark:text-green-500"
+        colorClass={stateTextColors.successful}
         href={recognitionUrl({
           state: ["recognized", "method_agreed"],
           ...unionParams,
@@ -58,7 +25,7 @@ export default function CategoryCountCards({ data, unions = [] }: Props) {
       <CountCard
         title="Unsuccessful"
         count={data?.unsuccessful}
-        colorClass="text-red-600 dark:text-red-500"
+        colorClass={stateTextColors.unsuccessful}
         href={recognitionUrl({
           state: ["application_rejected", "not_recognized"],
           ...unionParams,
@@ -67,7 +34,7 @@ export default function CategoryCountCards({ data, unions = [] }: Props) {
       <CountCard
         title="Pending"
         count={data?.pending}
-        colorClass="text-amber-600 dark:text-amber-500"
+        colorClass={stateTextColors.pending}
         href={recognitionUrl({
           state: [
             "pending_recognition_decision",
@@ -79,7 +46,7 @@ export default function CategoryCountCards({ data, unions = [] }: Props) {
       <CountCard
         title="Withdrawn"
         count={data?.withdrawn}
-        colorClass="text-slate-600 dark:text-slate-400"
+        colorClass={stateTextColors.withdrawn}
         href={recognitionUrl({
           state: ["withdrawn"],
           ...unionParams,

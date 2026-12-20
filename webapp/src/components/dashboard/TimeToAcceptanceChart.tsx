@@ -11,20 +11,15 @@ import {
 } from "@/components/ui/chart";
 import { TimeToAcceptanceData } from "@/lib/queries/dashboard";
 import { CHART_MARGIN } from "./DashboardCard";
+import { stateChartConfig } from "./state-colors";
 
 type Props = {
   data: TimeToAcceptanceData;
 };
 
 const chartConfig: ChartConfig = {
-  accepted: {
-    label: "Accepted",
-    color: "hsl(142, 76%, 36%)",
-  },
-  rejected: {
-    label: "Rejected",
-    color: "hsl(0, 84%, 60%)",
-  },
+  accepted: { ...stateChartConfig.successful, label: "Accepted" },
+  rejected: { ...stateChartConfig.unsuccessful, label: "Rejected" },
 };
 
 export default function TimeToAcceptanceChart({ data }: Props) {
@@ -47,10 +42,18 @@ export default function TimeToAcceptanceChart({ data }: Props) {
           }}
         />
         <YAxis tickLine={false} axisLine={false} tickMargin={8} />
-        <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, payload) => { 
-          const timeRange = payload?.[0]?.payload?.timeRange;
-          return timeRange ? `${timeRange}-${Number(timeRange) + 1} weeks` : "";
-         }}/>} />
+        <ChartTooltip
+          content={
+            <ChartTooltipContent
+              labelFormatter={(_, payload) => {
+                const timeRange = payload?.[0]?.payload?.timeRange;
+                return timeRange
+                  ? `${timeRange}-${Number(timeRange) + 1} weeks`
+                  : "";
+              }}
+            />
+          }
+        />
         <ChartLegend content={<ChartLegendContent />} />
         <Bar dataKey="accepted" stackId="a" fill="var(--color-accepted)" />
         <Bar dataKey="rejected" stackId="a" fill="var(--color-rejected)" />
