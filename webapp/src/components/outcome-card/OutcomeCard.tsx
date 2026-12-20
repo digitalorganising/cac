@@ -47,7 +47,7 @@ export function OutcomeCard({
   return (
     <Card>
       <CardHeader className="space-y-0 space-x-3 flex flex-row items-center justify-between mb-2">
-        <Link href={titleHref} className="group min-w-0">
+        <Link href={titleHref} prefetch={false} className="group min-w-0">
           <CardTitle className="text-md xs:text-xl group-hover:underline">
             {badge ? <TitleWithBadge title={title} badge={badge} /> : title}
           </CardTitle>
@@ -145,7 +145,7 @@ export function FilterLink({
   children: ReactNode;
 }) {
   return (
-    <Link href={href} className={filterLinkClass}>
+    <Link href={href} prefetch={false} className={filterLinkClass}>
       {children}
     </Link>
   );
