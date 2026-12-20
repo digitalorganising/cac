@@ -22,8 +22,8 @@ const OUTCOMES_PAGE_SIZE = 15;
 
 const sortOptions: (SortOption & { value: OutcomesSearchParams["sort"] })[] = [
   { value: "relevance-desc", label: "Relevance" },
-  { value: "lastUpdated-desc", label: "Last updated (newest to oldest)" },
-  { value: "lastUpdated-asc", label: "Last updated (oldest to newest)" },
+  { value: "lastEvent-desc", label: "Last updated (newest to oldest)" },
+  { value: "lastEvent-asc", label: "Last updated (oldest to newest)" },
   {
     value: "applicationDate-desc",
     label: "Application date (newest to oldest)",

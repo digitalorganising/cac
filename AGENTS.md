@@ -121,7 +121,7 @@ Three route handlers (`webapp/src/app/api/outcomes/`) return the same envelope, 
 |-------|--------|-------|
 | `/api/outcomes/recognition` | `recognitionSearchParamsParser` | `RecognitionOutcome` (`getRecognitionOutcomes`) |
 | `/api/outcomes/access` | `accessSearchParamsParser` | `AccessOutcome` (`getAccessOutcomes`) |
-| `/api/outcomes` | `outcomesSearchParamsParser`: `query`, `page`, `sort` (relevance, `applicationDate`, `lastUpdated`), `parties.unions`, `parties.employer`, `reference`, `debug` | `Outcome`: the `display` object plus `outcomeType` |
+| `/api/outcomes` | `outcomesSearchParamsParser`: `query`, `page`, `sort` (relevance, `applicationDate`, `lastEvent`: the fields both indices have, so the same fields as the Recognition tab's sorts), `parties.unions`, `parties.employer`, `reference`, `debug` | `Outcome`: the `display` object plus `outcomeType` |
 
 `/api/outcomes` searches both indexed indices in one request (`getOutcomes`, `lib/queries/outcomes.ts`, `dfs_query_then_fetch` so relevance is comparable) and labels each hit from its `_index` prefix (`outcomeTypeOfIndex`). Any other param or sort, or a page below 1, is a 400 naming it (`outcomesParamsError`, checked before nuqs parsing, which would silently fall back to defaults).
 
@@ -181,7 +181,7 @@ GOV.UK #right-of-access sections (2026+)
 
 - The only document type so far is `application_received` (attachment title "Application Progress"). Unknown attachment titles are logged and skipped.
 - The scraper fetches access outcomes listed since the newest `filter.lastUpdated` in `access-indexed` (its last event), falling back to 2026-01-01. `forceLastEvent` overrides this. It does not call the webapp API.
-- There is no state machine and no company disambiguation. Events: `application_received` only (`access/events.py`).
+- There is no state machine and no company disambiguation. Events: `application_received` only (`access/events.py`). `keyDates.lastEvent` is the newest event's date, as in recognition outcomes, so All can sort both kinds on it.
 - Parties are copied into `full_text`, because the document text is boilerplate.
 - Orchestrated by its own Step Function, `access-pipeline` (`terraform/state-machine/access-pipeline.asl.json`): Scraper → distributed Map → Augmenter → Indexer, with no disambiguation branch. It runs on its own schedule (`check-access`), with the same cron and `{"indexSuffix": "1012"}` as recognition. Failures alert through the same SNS topic.
 - The Lambdas are `pipeline-access-{scraper,augmenter,indexer}` (`terraform/pipeline.tf`), built from the same image. CI updates them alongside the others (`.github/workflows/pipeline.yml`, `gha.tf`).

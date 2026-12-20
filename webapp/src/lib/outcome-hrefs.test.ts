@@ -4,7 +4,7 @@ test("cards on All link within All, recognition-only filters go to /recognition"
   const hrefs = outcomesHrefs({
     query: "x",
     page: 2,
-    sort: "lastUpdated-desc",
+    sort: "lastEvent-desc",
     "parties.unions": [],
     "parties.employer": [],
     reference: null,

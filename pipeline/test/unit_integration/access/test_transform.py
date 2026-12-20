@@ -33,7 +33,10 @@ def test_transform_display():
         "unions": ["UNISON"],
         "employer": "Caremark (Hull, East Riding, York and Selby)",
     }
-    assert display["keyDates"] == {"applicationReceived": "2026-11-23"}
+    assert display["keyDates"] == {
+        "applicationReceived": "2026-11-23",
+        "lastEvent": "2026-11-23",
+    }
     assert display["events"][0]["type"]["value"] == "application_received"
     assert display["reference"] == "FTA/01/2026"
     assert display["cacUrl"] == URL
@@ -45,6 +48,7 @@ def test_transform_filter_and_facet():
     assert doc["filter"]["events.type"] == ["application_received"]
     assert doc["filter"]["events.date"] == ["2026-11-23"]
     assert doc["filter"]["keyDates.applicationReceived"] == "2026-11-23"
+    assert doc["filter"]["keyDates.lastEvent"] == "2026-11-23"
     assert doc["facet"]["parties.unions"] == ['"UNISON"']
     assert doc["facet"]["events.type"] == [
         '{"value":"application_received","label":"Application received"}'
@@ -55,6 +59,7 @@ def test_transform_without_received_date():
     doc = transform_for_index(outcome({"application_received": None}))
     assert doc["display"]["events"] == []
     assert doc["display"]["keyDates"]["applicationReceived"] is None
+    assert doc["display"]["keyDates"]["lastEvent"] is None
     assert doc["filter"]["events.type"] == []
 
 

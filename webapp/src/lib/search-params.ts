@@ -26,8 +26,8 @@ export const recognitionSortKeys = [
 export const outcomesSortKeys = [
   "relevance",
   "applicationDate",
-  "lastUpdated",
-] as const;
+  "lastEvent",
+] as const satisfies readonly RecognitionSortKey[];
 const sortOrders = ["asc", "desc"] as const;
 
 export type RecognitionSortKey = (typeof recognitionSortKeys)[number];

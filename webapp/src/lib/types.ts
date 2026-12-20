@@ -172,6 +172,7 @@ export type AccessOutcome = {
   events: OutcomeEvent<AccessEventType>[];
   keyDates: {
     applicationReceived: string | null;
+    lastEvent: string | null;
   };
 };
 

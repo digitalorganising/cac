@@ -17,7 +17,9 @@ def transform_for_index(outcome: AccessOutcome) -> dict:
         e.model_dump(by_alias=True, mode="json") for e in events_from_outcome(outcome)
     ]
     key_dates = {
-        "applicationReceived": _event_date(events, AccessEventType.ApplicationReceived)
+        "applicationReceived": _event_date(events, AccessEventType.ApplicationReceived),
+        # Same meaning as recognition's keyDates.lastEvent, so both kinds sort together
+        "lastEvent": max((e["date"] for e in events), default=None),
     }
     documents = {AccessDocumentType(k).value: v for k, v in outcome.documents.items()}
 
@@ -39,6 +41,7 @@ def transform_for_index(outcome: AccessOutcome) -> dict:
             "parties.unions": parties["unions"],
             "parties.employer": parties["employer"],
             "keyDates.applicationReceived": key_dates["applicationReceived"],
+            "keyDates.lastEvent": key_dates["lastEvent"],
             "events.type": [e["type"]["value"] for e in events],
             "events.date": [e["date"] for e in events],
         },
