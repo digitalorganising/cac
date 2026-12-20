@@ -1,4 +1,6 @@
 import dayjs from "dayjs";
+import { io } from "next/cache";
+import { Suspense } from "react";
 import {
   OutcomeCard,
   OutcomeDetails,
@@ -21,10 +23,17 @@ type Props = {
   showDebugView?: boolean;
 };
 
-const isEra2025 = (outcome: RecognitionOutcome) => {
-  const recognitionDecisionDate = dayjs(outcome.keyDates.outcomeConcluded);
+const isEra2025 = ({ keyDates: { outcomeConcluded } }: RecognitionOutcome) =>
+  // Ongoing outcomes are in the new era too.
   // https://www.gov.uk/government/news/new-changes-due-to-the-employment-rights-act-2025
-  return recognitionDecisionDate.isAfter(dayjs("2026-04-06"));
+  !outcomeConcluded || dayjs(outcomeConcluded).isAfter(dayjs("2026-04-06"));
+
+/** How long an ongoing outcome has run so far: today's date is read per request. */
+const OngoingDuration = async ({
+  keyDates,
+}: Pick<RecognitionOutcome, "keyDates">) => {
+  await io();
+  return formatDuration(keyDates);
 };
 
 const BargainingUnit = ({
@@ -67,10 +76,13 @@ const RecognitionDetails = ({
 
       <dt>Duration</dt>
       <dd>
-        {formatDuration(outcome.keyDates)}
-        {outcome.keyDates.outcomeConcluded ? null : (
+        {outcome.keyDates.outcomeConcluded ? (
+          formatDuration(outcome.keyDates)
+        ) : (
           <>
-            {" "}
+            <Suspense>
+              <OngoingDuration keyDates={outcome.keyDates} />
+            </Suspense>{" "}
             <i className="italic text-muted-foreground">(ongoing)</i>
           </>
         )}

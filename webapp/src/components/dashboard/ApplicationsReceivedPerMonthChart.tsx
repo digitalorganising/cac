@@ -5,7 +5,6 @@ import {
   ChartConfig,
   ChartContainer,
   ChartTooltip,
-  ChartTooltipContent,
 } from "@/components/ui/chart";
 import { ApplicationsReceivedPerMonthData } from "@/lib/queries/dashboard";
 import { CHART_MARGIN } from "./DashboardCard";
@@ -45,7 +44,12 @@ export default function ApplicationsReceivedPerMonthChart({ data }: Props) {
             style: { textAnchor: "middle" },
           }}
         />
-        <YAxis tickLine={false} axisLine={false} tickMargin={8} />
+        <YAxis
+          tickLine={false}
+          axisLine={false}
+          tickMargin={8}
+          allowDecimals={false}
+        />
         <ChartTooltip
           content={({ active, payload }) => {
             if (!active || !payload || payload.length === 0) return null;

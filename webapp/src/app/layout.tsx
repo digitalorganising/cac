@@ -45,6 +45,7 @@ export default function RootLayout({
           />
           <Navbar
             navigationLinks={[
+              { href: "/", label: "Home" },
               { href: "/docs", label: "Documentation" },
               {
                 href: "/dashboard",

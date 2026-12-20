@@ -2,7 +2,6 @@
 
 import { Bar, BarChart, XAxis, YAxis } from "recharts";
 import {
-  ChartConfig,
   ChartContainer,
   ChartLegend,
   ChartLegendContent,
@@ -10,28 +9,10 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { TopIndustrialSectionsData } from "@/lib/queries/dashboard";
+import { stateChartConfig } from "./state-colors";
 
 type Props = {
   data: TopIndustrialSectionsData;
-};
-
-const chartConfig: ChartConfig = {
-  successful: {
-    label: "Successful",
-    color: "hsl(142, 76%, 36%)",
-  },
-  unsuccessful: {
-    label: "Unsuccessful",
-    color: "hsl(0, 84%, 60%)",
-  },
-  pending: {
-    label: "Pending",
-    color: "hsl(38, 92%, 50%)",
-  },
-  withdrawn: {
-    label: "Withdrawn",
-    color: "hsl(215, 16%, 47%)",
-  },
 };
 
 const CHART_MARGIN = { top: 8, right: 16, left: 4, bottom: 8 };
@@ -43,7 +24,7 @@ export default function TopIndustrialSectionsChart({ data }: Props) {
 
   return (
     <ChartContainer
-      config={chartConfig}
+      config={stateChartConfig}
       className="h-[400px] w-full text-[0.675rem] xs:text-xs"
     >
       <BarChart

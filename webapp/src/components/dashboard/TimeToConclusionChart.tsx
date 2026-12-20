@@ -11,20 +11,15 @@ import {
 } from "@/components/ui/chart";
 import { TimeToConclusionData } from "@/lib/queries/dashboard";
 import { CHART_MARGIN } from "./DashboardCard";
+import { stateChartConfig } from "./state-colors";
 
 type Props = {
   data: TimeToConclusionData;
 };
 
 const chartConfig: ChartConfig = {
-  successful: {
-    label: "Successful",
-    color: "hsl(142, 76%, 36%)",
-  },
-  unsuccessful: {
-    label: "Unsuccessful",
-    color: "hsl(0, 84%, 60%)",
-  },
+  successful: stateChartConfig.successful,
+  unsuccessful: stateChartConfig.unsuccessful,
 };
 
 export default function TimeToConclusionChart({ data }: Props) {
@@ -47,10 +42,18 @@ export default function TimeToConclusionChart({ data }: Props) {
           }}
         />
         <YAxis tickLine={false} axisLine={false} tickMargin={8} />
-        <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, payload) => { 
-          const timeRange = payload?.[0]?.payload?.timeRange;
-          return timeRange ? `${timeRange}-${Number(timeRange) + 1} weeks` : "";
-         }}/>} />
+        <ChartTooltip
+          content={
+            <ChartTooltipContent
+              labelFormatter={(_, payload) => {
+                const timeRange = payload?.[0]?.payload?.timeRange;
+                return timeRange
+                  ? `${timeRange}-${Number(timeRange) + 1} weeks`
+                  : "";
+              }}
+            />
+          }
+        />
         <ChartLegend content={<ChartLegendContent />} />
         <Bar dataKey="successful" stackId="a" fill="var(--color-successful)" />
         <Bar

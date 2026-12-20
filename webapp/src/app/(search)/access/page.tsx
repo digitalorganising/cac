@@ -8,6 +8,7 @@ import OutcomePagination from "@/components/search/OutcomePagination";
 import ResultListControls, {
   SortOption,
 } from "@/components/search/ResultListControls";
+import ResultsSkeleton from "@/components/search/ResultsSkeleton";
 import { accessHrefs } from "@/lib/outcome-hrefs";
 import {
   ACCESS_PAGE_SIZE,
@@ -55,7 +56,20 @@ export async function generateMetadata({
   return { title: params.query || "Access" };
 }
 
-export default async function Access({
+export default function Access({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  // searchParams are read below a Suspense boundary, so links to this page share one prefetched shell.
+  return (
+    <Suspense fallback={<ResultsSkeleton />}>
+      <AccessPageResults searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function AccessPageResults({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;

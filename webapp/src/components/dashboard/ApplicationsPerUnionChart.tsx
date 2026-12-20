@@ -2,68 +2,54 @@
 
 import { Bar, BarChart, XAxis, YAxis } from "recharts";
 import {
-  ChartConfig,
   ChartContainer,
   ChartLegend,
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import { ApplicationsPerUnionData } from "@/lib/queries/dashboard";
 import { sortAndTruncateApplicationsPerUnion } from "@/lib/transform-union-data";
 import { CHART_MARGIN } from "./DashboardCard";
+import { stateChartConfig } from "./state-colors";
+
+/** A union and its number of applications in each state category it has. */
+export type UnionRow = { union: string } & Partial<
+  Record<keyof typeof stateChartConfig, number>
+>;
 
 type Props = {
-  data: ApplicationsPerUnionData;
-};
-
-const chartConfig: ChartConfig = {
-  successful: {
-    label: "Successful",
-    color: "hsl(142, 76%, 36%)",
-  },
-  unsuccessful: {
-    label: "Unsuccessful",
-    color: "hsl(0, 84%, 60%)",
-  },
-  pending: {
-    label: "Pending",
-    color: "hsl(38, 92%, 50%)",
-  },
-  withdrawn: {
-    label: "Withdrawn",
-    color: "hsl(215, 16%, 47%)",
-  },
+  data: UnionRow[];
+  yAxisLabel?: string;
 };
 
 // Incredibly lazy but also incredibly pragmatic
-const fixNames = (
-  entry: ApplicationsPerUnionData[number],
-): ApplicationsPerUnionData[number] => ({
-  ...entry,
-  union: (() => {
-    switch (entry.union) {
-      case "United Voices of the World":
-        return "UVW";
-      case "Unite the Union":
-        return "Unite";
-      default:
-        return entry.union;
-    }
-  })(),
-});
+const shortNames: Record<string, string> = {
+  "United Voices of the World": "UVW",
+  "Unite the Union": "Unite",
+  "Equality for Workers Union": "EFWU",
+  "AEGIS the Union": "Aegis",
+};
 
-export default function ApplicationsPerUnionChart({ data }: Props) {
-  const sortedAndTruncatedData = sortAndTruncateApplicationsPerUnion(data, 15);
+// Stacked bottom to top: withdrawn, pending, unsuccessful, successful
+const stackOrder = (
+  Object.keys(stateChartConfig) as (keyof typeof stateChartConfig)[]
+).reverse();
+
+/** Stacked bars per union, one segment per state category present in the data. */
+export default function ApplicationsPerUnionChart({ data, yAxisLabel }: Props) {
+  const rows = sortAndTruncateApplicationsPerUnion(data, 15).map((row) => ({
+    ...row,
+    union: shortNames[row.union] ?? row.union,
+  }));
+  const series = stackOrder.filter((key) =>
+    data.some((row) => row[key] !== undefined),
+  );
   return (
     <ChartContainer
-      config={chartConfig}
+      config={stateChartConfig}
       className="h-[400px] w-full text-[0.675rem] xs:text-xs"
     >
-      <BarChart
-        data={sortedAndTruncatedData.map(fixNames)}
-        margin={CHART_MARGIN}
-      >
+      <BarChart data={rows} margin={CHART_MARGIN}>
         <XAxis
           dataKey="union"
           tickLine={false}
@@ -74,33 +60,27 @@ export default function ApplicationsPerUnionChart({ data }: Props) {
           height={70}
           interval={0}
         />
-        <YAxis tickLine={false} axisLine={false} tickMargin={8} />
+        <YAxis
+          tickLine={false}
+          axisLine={false}
+          tickMargin={8}
+          label={
+            yAxisLabel
+              ? { value: yAxisLabel, angle: -90, position: "insideLeft" }
+              : undefined
+          }
+        />
         <ChartTooltip content={<ChartTooltipContent />} />
         <ChartLegend content={<ChartLegendContent className="flex-wrap" />} />
-        <Bar
-          dataKey="withdrawn"
-          stackId="a"
-          fill="var(--color-withdrawn)"
-          radius={[0, 0, 0, 0]}
-        />
-        <Bar
-          dataKey="pending"
-          stackId="a"
-          fill="var(--color-pending)"
-          radius={[0, 0, 0, 0]}
-        />
-        <Bar
-          dataKey="unsuccessful"
-          stackId="a"
-          fill="var(--color-unsuccessful)"
-          radius={[0, 0, 0, 0]}
-        />
-        <Bar
-          dataKey="successful"
-          stackId="a"
-          fill="var(--color-successful)"
-          radius={[2, 2, 0, 0]}
-        />
+        {series.map((key, i) => (
+          <Bar
+            key={key}
+            dataKey={key}
+            stackId="a"
+            fill={`var(--color-${key})`}
+            radius={i === series.length - 1 ? [2, 2, 0, 0] : [0, 0, 0, 0]}
+          />
+        ))}
       </BarChart>
     </ChartContainer>
   );

@@ -9,20 +9,15 @@ import {
 } from "@/components/ui/chart";
 import { BargainingUnitSizeVsTurnoutData } from "@/lib/queries/dashboard";
 import { CHART_MARGIN } from "./DashboardCard";
+import { stateChartConfig } from "./state-colors";
 
 type Props = {
   data: BargainingUnitSizeVsTurnoutData;
 };
 
 const chartConfig: ChartConfig = {
-  successful: {
-    label: "Successful",
-    color: "hsl(142, 76%, 36%)",
-  },
-  unsuccessful: {
-    label: "Unsuccessful",
-    color: "hsl(0, 84%, 60%)",
-  },
+  successful: stateChartConfig.successful,
+  unsuccessful: stateChartConfig.unsuccessful,
   regression: {
     label: "Regression Line",
     color: "hsl(0, 0%, 50%)",

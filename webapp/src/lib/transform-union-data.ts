@@ -1,23 +1,16 @@
 import unionSizesData from "@/data/union-sizes.json";
 import { ApplicationsPerUnionData } from "./queries/dashboard";
 
-// Sort data by total applications (descending) and truncate to top N
-export function sortAndTruncateApplicationsPerUnion(
-  data: ApplicationsPerUnionData,
-  limit: number = 15,
-): ApplicationsPerUnionData {
-  // Calculate total applications for each union
-  const withTotal = data.map((entry) => ({
-    ...entry,
-    total:
-      entry.successful + entry.unsuccessful + entry.pending + entry.withdrawn,
-  }));
-
-  // Sort by total in descending order
-  const sorted = withTotal.sort((a, b) => b.total - a.total);
-
-  // Truncate to top N and remove the total field
-  return sorted.slice(0, limit).map(({ total, ...entry }) => entry);
+// Sort rows by their total (the sum of their numeric fields, descending) and truncate to top N
+export function sortAndTruncateApplicationsPerUnion<
+  Row extends { union: string },
+>(data: Row[], limit: number = 15): Row[] {
+  const total = (row: Row) =>
+    Object.values(row).reduce<number>(
+      (sum, value) => (typeof value === "number" ? sum + value : sum),
+      0,
+    );
+  return [...data].sort((a, b) => total(b) - total(a)).slice(0, limit);
 }
 
 // Transform ApplicationsPerUnionData to show applications per 1000 members

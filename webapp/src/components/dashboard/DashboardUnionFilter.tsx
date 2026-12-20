@@ -5,11 +5,6 @@ import { MultiSelectDesktop } from "@/components/facets/MultiSelect";
 import { filterLabels } from "@/components/facets/common";
 import { InputTriggerButton } from "@/components/ui/input-trigger-button";
 import { getRecognitionFacets } from "@/lib/queries/recognition";
-import {
-  deleteParamValue,
-  recognitionSearchParamsCache,
-  recognitionSearchParamsSerializer,
-} from "@/lib/search-params";
 
 const triggerClassName = "w-64 sm:w-72 justify-between text-base px-4 py-2.5";
 
@@ -61,10 +56,8 @@ type Props = {
 
 export default function DashboardUnionFilter({ unions }: Props) {
   const hasUnionFilter = unions.length > 0;
-  const params = recognitionSearchParamsCache.all();
-  const clearHref = `/dashboard${recognitionSearchParamsSerializer(
-    deleteParamValue(params, "parties.unions"),
-  )}`;
+  // The union filter is the dashboard's only search param.
+  const clearHref = "/dashboard";
 
   return (
     <div className="rounded-lg border bg-card text-card-foreground shadow-xs my-3 md:my-6 p-4 xs:p-5">

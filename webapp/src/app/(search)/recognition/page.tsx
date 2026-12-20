@@ -5,6 +5,7 @@ import RecognitionCard from "@/components/recognition-card/RecognitionCard";
 import { ReportOutcomeCounts } from "@/components/search/OutcomeCounts";
 import OutcomePagination from "@/components/search/OutcomePagination";
 import ResultListControls from "@/components/search/ResultListControls";
+import ResultsSkeleton from "@/components/search/ResultsSkeleton";
 import { recognitionHrefs } from "@/lib/outcome-hrefs";
 import {
   RECOGNITION_PAGE_SIZE,
@@ -39,7 +40,20 @@ export async function generateMetadata({
   return { title: params.query || "Recognition outcomes" };
 }
 
-export default async function Recognition({
+export default function Recognition({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  // searchParams are read below a Suspense boundary, so links to this page share one prefetched shell.
+  return (
+    <Suspense fallback={<ResultsSkeleton />}>
+      <RecognitionResults searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function RecognitionResults({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
