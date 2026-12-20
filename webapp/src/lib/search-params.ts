@@ -13,7 +13,7 @@ import {
 } from "nuqs/server";
 import { recognitionEventTypes, recognitionStates } from "./types";
 
-// Shared parser definitions: every case type's params are built from these.
+// Shared parser definitions: both kinds' params are built from these.
 
 export const recognitionSortKeys = [
   "relevance",
@@ -62,9 +62,18 @@ const parseAsUniqueArrayOf = <T>(
   }).withDefault([]);
 };
 
+// A page below 1 (or not a whole number) is ignored, so it falls back to the first page
+const parseAsPage = createParser({
+  parse: (value) => {
+    const page = parseAsInteger.parse(value);
+    return page !== null && page >= 1 ? page : null;
+  },
+  serialize: String,
+});
+
 const sharedParsers = {
   query: parseAsString,
-  page: parseAsInteger.withDefault(1),
+  page: parseAsPage.withDefault(1),
   "parties.unions": parseAsUniqueArrayOf(parseAsString),
   "parties.employer": parseAsUniqueArrayOf(parseAsString),
   reference: parseAsString,
@@ -108,11 +117,15 @@ export type RecognitionSearchParams = inferParserType<
   typeof recognitionSearchParamsParser
 >;
 
+export const outcomesPath = "/";
+export const recognitionPath = "/recognition";
+export const accessPath = "/access";
+
 /** Builds a URL for the recognition outcomes search page. */
 export const recognitionUrl = (values: Partial<RecognitionSearchParams>) =>
-  recognitionSearchParamsSerializer("/", values);
+  recognitionSearchParamsSerializer(recognitionPath, values);
 
-// Access cases (/access). Sort keys are a subset of the recognition ones, so the
+// Access outcomes (/access). Sort keys are a subset of the recognition ones, so the
 // shared client-side query state hooks accept them.
 export const accessSortKeys = [
   "relevance",
@@ -143,9 +156,7 @@ export type AccessSearchParams = inferParserType<
   typeof accessSearchParamsParser
 >;
 
-export const accessPath = "/access";
-
-/** Builds a URL for the access search page. */
+/** Builds a URL for the access outcomes search page. */
 export const accessUrl = (values: Partial<AccessSearchParams>) =>
   accessSearchParamsSerializer(accessPath, values);
 
@@ -168,9 +179,17 @@ export const outcomesSearchParamsCache = createSearchParamsCache(
   outcomesSearchParamsParser,
 );
 
+export const outcomesSearchParamsSerializer = createSerializer(
+  outcomesSearchParamsParser,
+);
+
 export type OutcomesSearchParams = inferParserType<
   typeof outcomesSearchParamsParser
 >;
+
+/** Builds a URL for the search page listing both kinds (All). */
+export const outcomesUrl = (values: Partial<OutcomesSearchParams>) =>
+  outcomesSearchParamsSerializer(outcomesPath, values);
 
 type SingleValue<P, K extends keyof P> =
   NonNullable<P[K]> extends (infer V)[] ? V : NonNullable<P[K]>;

@@ -8,16 +8,15 @@ import {
 import BallotResults from "@/components/recognition-card/BallotResults";
 import EmployerDetails from "@/components/recognition-card/EmployerDetails";
 import { formatDuration } from "@/lib/duration";
-import {
-  addParamValue,
-  recognitionSearchParamsCache,
-  recognitionUrl,
-} from "@/lib/search-params";
-import { RecognitionOutcome } from "@/lib/types";
+import type { RecognitionHrefs } from "@/lib/outcome-hrefs";
+import { OutcomeType, RecognitionOutcome } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
   outcome: RecognitionOutcome;
+  hrefs: RecognitionHrefs;
+  /** A label shown after the title (the outcome type, on All). */
+  badge?: OutcomeType;
   className?: string;
   showDebugView?: boolean;
 };
@@ -54,8 +53,11 @@ const BargainingUnit = ({
   </span>
 );
 
-const RecognitionDetails = ({ outcome, className }: Props) => {
-  const params = recognitionSearchParamsCache.all();
+const RecognitionDetails = ({
+  outcome,
+  hrefs,
+  className,
+}: Pick<Props, "outcome" | "hrefs" | "className">) => {
   return (
     <OutcomeDetails className={className}>
       <dt>Status</dt>
@@ -78,9 +80,7 @@ const RecognitionDetails = ({ outcome, className }: Props) => {
       <dd>
         <UnionLinks
           unions={outcome.parties.unions}
-          hrefFor={(union) =>
-            recognitionUrl(addParamValue(params, "parties.unions", union))
-          }
+          hrefFor={(union) => hrefs.filter("parties.unions", union)}
         />
       </dd>
 
@@ -89,6 +89,11 @@ const RecognitionDetails = ({ outcome, className }: Props) => {
         <EmployerDetails
           employer={outcome.parties.employer}
           company={outcome.company}
+          employerHref={hrefs.filter(
+            "parties.employer",
+            outcome.parties.employer,
+          )}
+          recognitionFilter={hrefs.recognitionFilter}
         />
       </dd>
 
@@ -140,16 +145,28 @@ const RecognitionDetails = ({ outcome, className }: Props) => {
   );
 };
 
-const RecognitionCard = ({ outcome, showDebugView = false }: Props) => (
+const RecognitionCard = ({
+  outcome,
+  hrefs,
+  badge,
+  showDebugView = false,
+}: Props) => (
   <OutcomeCard
     title={outcome.title}
-    titleHref={recognitionUrl({ reference: outcome.reference })}
+    titleHref={hrefs.reference(outcome.reference)}
+    badge={badge}
     cacUrl={outcome.cacUrl}
     cacLinkLabel="View this outcome on gov.uk"
     lastUpdated={outcome.lastUpdated}
     timelineId={outcome.reference}
     events={outcome.events}
-    details={<RecognitionDetails outcome={outcome} className="md:w-1/2" />}
+    details={
+      <RecognitionDetails
+        outcome={outcome}
+        hrefs={hrefs}
+        className="md:w-1/2"
+      />
+    }
     debugData={showDebugView ? outcome : undefined}
   />
 );

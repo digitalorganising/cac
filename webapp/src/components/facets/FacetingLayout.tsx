@@ -21,7 +21,7 @@ type Props<P extends object> = {
 };
 
 /**
- * Applied filters plus the desktop and mobile filter controls. Shared by every case type;
+ * Applied filters plus the desktop and mobile filter controls. Shared by both kinds of outcome;
  * each supplies its own controls and URL builder.
  */
 export default function FacetingLayout<P extends object>({
@@ -42,7 +42,7 @@ export default function FacetingLayout<P extends object>({
   ];
   return (
     <>
-      <div className="my-4 space-y-2 hidden sm:block">
+      <div className="mb-4 space-y-2 hidden sm:block">
         <Suspense
           fallback={
             <AppliedFilters
@@ -59,7 +59,7 @@ export default function FacetingLayout<P extends object>({
             url={url}
           />
         </Suspense>
-        <div className="flex flex-wrap items-center justify-start gap-x-3 xl:gap-x-4 gap-y-3 py-4">
+        <div className="flex flex-wrap items-center justify-start gap-x-3 xl:gap-x-4 gap-y-3 pb-4">
           <Suspense fallback={desktopFallback}>{desktop}</Suspense>
         </div>
       </div>

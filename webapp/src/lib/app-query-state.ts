@@ -1,5 +1,10 @@
 import { useTopLoader } from "nextjs-toploader";
-import { Options, UseQueryStateReturn, useQueryState } from "nuqs";
+import {
+  Options,
+  SingleParserBuilder,
+  UseQueryStateReturn,
+  useQueryState,
+} from "nuqs";
 import { useEffect, useTransition } from "react";
 import {
   RecognitionSearchParams,
@@ -20,18 +25,10 @@ const opts: Options = {
   scroll: true,
 };
 
-export const useAppQueryState = <const K extends keyof AppSearchParamsParser>(
-  key: K,
-): UseQueryStateReturn<RecognitionSearchParams[K], DefaultValue<K>> => {
+/** Options that make a query param change navigate, showing the top loader meanwhile. */
+const useNavigatingOptions = (): Options => {
   const loader = useTopLoader();
   const [isLoading, startTransition] = useTransition();
-  const qs = useQueryState(
-    key,
-    recognitionSearchParamsParser[key].withOptions({
-      startTransition,
-      ...opts,
-    }),
-  ) as UseQueryStateReturn<RecognitionSearchParams[K], DefaultValue<K>>;
 
   useEffect(() => {
     if (isLoading) {
@@ -41,5 +38,25 @@ export const useAppQueryState = <const K extends keyof AppSearchParamsParser>(
     }
   }, [isLoading]);
 
-  return qs;
+  return { startTransition, ...opts };
+};
+
+/** A recognition search param, parsed as the recognition page parses it. */
+export const useAppQueryState = <const K extends keyof AppSearchParamsParser>(
+  key: K,
+): UseQueryStateReturn<RecognitionSearchParams[K], DefaultValue<K>> => {
+  const options = useNavigatingOptions();
+  return useQueryState(
+    key,
+    recognitionSearchParamsParser[key].withOptions(options),
+  ) as UseQueryStateReturn<RecognitionSearchParams[K], DefaultValue<K>>;
+};
+
+/** Any query param, with its own parser, whose changes navigate like useAppQueryState's. */
+export const useNavigatingQueryState = <T extends NonNullable<unknown>>(
+  key: string,
+  parser: SingleParserBuilder<T>,
+): UseQueryStateReturn<T, undefined> => {
+  const options = useNavigatingOptions();
+  return useQueryState(key, parser.withOptions(options));
 };

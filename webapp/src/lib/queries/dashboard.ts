@@ -809,7 +809,7 @@ export type DashboardData = {
 export async function getAllDashboardData(
   filters: DashboardFilterOptions = {},
 ): Promise<DashboardData> {
-  "use cache: remote";
+  "use cache";
   cacheLife("hours");
 
   const client = await getClient();

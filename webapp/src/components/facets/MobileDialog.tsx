@@ -34,7 +34,7 @@ export default function MobileDialog({
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          className="w-full bg-slate-100 py-4 xs:py-6 mt-2 mb-3"
+          className="w-full bg-slate-100 py-4 xs:py-6 mb-3"
           title="Filters"
         >
           <MixerHorizontalIcon />

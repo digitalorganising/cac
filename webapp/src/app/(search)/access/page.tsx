@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import { SearchParams } from "nuqs/server";
+import { Suspense } from "react";
 import { AccessFacetingControls } from "@/components/facets";
 import AccessCard from "@/components/outcome-card/AccessCard";
+import { ReportOutcomeCounts } from "@/components/search/OutcomeCounts";
 import OutcomePagination from "@/components/search/OutcomePagination";
 import ResultListControls, {
   SortOption,
 } from "@/components/search/ResultListControls";
+import { accessHrefs } from "@/lib/outcome-hrefs";
 import {
   ACCESS_PAGE_SIZE,
   accessParamsToOptions,
+  getAccessFacets,
   getAccessOutcomes,
 } from "@/lib/queries/access";
 import {
@@ -40,11 +44,11 @@ export async function generateMetadata({
   const params = await accessSearchParamsCache.parse(searchParams);
   if (params.reference) {
     const options = accessParamsToOptions(ACCESS_PAGE_SIZE, params);
-    const cases = await getAccessOutcomes(options, params.debug);
-    if (cases.size === 1) {
+    const outcomes = await getAccessOutcomes(options, params.debug);
+    if (outcomes.size === 1) {
       return {
-        title: cases.docs[0].title,
-        openGraph: { title: cases.docs[0].title },
+        title: outcomes.docs[0].title,
+        openGraph: { title: outcomes.docs[0].title },
       };
     }
   }
@@ -58,12 +62,24 @@ export default async function Access({
 }) {
   const params = await accessSearchParamsCache.parse(searchParams);
   const options = accessParamsToOptions(ACCESS_PAGE_SIZE, params);
-  const cases = getAccessOutcomes(options, params.debug);
+  const outcomes = getAccessOutcomes(options, params.debug);
+  const facets = getAccessFacets(
+    {
+      query: options.query,
+      "parties.unions": options["parties.unions"],
+      "parties.employer": options["parties.employer"],
+      reference: options.reference,
+    },
+    params.debug,
+  );
   return (
     <>
-      <AccessFacetingControls options={options} />
+      <Suspense>
+        <ReportOutcomeCounts counts={facets.then(({ counts }) => counts)} />
+      </Suspense>
+      <AccessFacetingControls facetsPromise={facets} />
       <AccessResults
-        cases={cases}
+        outcomes={outcomes}
         hasQuery={params.query !== null}
         page={params.page}
         debug={params.debug}
@@ -73,20 +89,21 @@ export default async function Access({
 }
 
 async function AccessResults({
-  cases,
+  outcomes,
   hasQuery,
   page,
   debug,
 }: {
-  cases: Promise<{ size: number; docs: AccessOutcome[] }>;
+  outcomes: Promise<{ size: number; docs: AccessOutcome[] }>;
   hasQuery: boolean;
   page: number;
   debug: boolean;
 }) {
-  const { size, docs } = await cases;
+  const { size, docs } = await outcomes;
   const params = accessSearchParamsCache.all();
   const pageUrl = (n: number) => accessUrl({ ...params, page: n });
   const totalPages = Math.ceil(size / ACCESS_PAGE_SIZE);
+  const hrefs = accessHrefs(params);
   return (
     <>
       <ResultListControls
@@ -103,16 +120,17 @@ async function AccessResults({
         />
       </ResultListControls>
       <section className="container space-y-4 xs:space-y-5 sm:space-y-6 my-3 px-0">
-        {docs.map((accessCase) => (
+        {docs.map((outcome) => (
           <AccessCard
-            key={accessCase.reference}
-            accessCase={accessCase}
+            key={outcome.reference}
+            outcome={outcome}
+            hrefs={hrefs}
             showDebugView={debug}
           />
         ))}
         {docs.length === 0 && (
           <div className="text-center text-gray-500 py-8">
-            No access cases found for your search.
+            No access outcomes found for your search.
           </div>
         )}
       </section>

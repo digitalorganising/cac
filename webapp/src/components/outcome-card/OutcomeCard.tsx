@@ -3,25 +3,30 @@ import dayjs from "dayjs";
 import Link from "next/link";
 import { Fragment, ReactNode } from "react";
 import { Timeline } from "@/components/timeline/timeline";
+import { badgeVariants } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { LabelledValue, OutcomeEvent } from "@/lib/types";
+import { tabLabels } from "@/lib/outcome-tabs";
+import { LabelledValue, OutcomeEvent, OutcomeType } from "@/lib/types";
 import { cn, getStateCategory } from "@/lib/utils";
 import DebugView from "./DebugView";
 import DecisionTimelineItem from "./DecisionTimelineItem";
 
-// The shell shared by every case type's card: header (title, CAC link), timeline,
-// a details list supplied by the case type, and the debug view.
+// The shell shared by both kinds' cards: header (title, CAC link), timeline,
+// a details list supplied by the kind, and the debug view.
 
-type CaseCardProps = {
+type OutcomeCardProps = {
   title: string;
-  /** Where the title links: the search page filtered to this case. */
+  /** Where the title links: the search page filtered to this outcome. */
   titleHref: string;
+  /** A label shown straight after the title (the outcome type, on All). */
+  /** On All: the card's outcome type, as a badge after the title. */
+  badge?: OutcomeType;
   cacUrl: string;
   cacLinkLabel: string;
   lastUpdated: string;
   timelineId: string;
   events: OutcomeEvent[];
-  /** The case type's details, usually a `OutcomeDetails` list. */
+  /** The kind's details, usually an `OutcomeDetails` list. */
   details: ReactNode;
   /** Shown as JSON when set (`?debug=1`). */
   debugData?: object;
@@ -30,6 +35,7 @@ type CaseCardProps = {
 export function OutcomeCard({
   title,
   titleHref,
+  badge,
   cacUrl,
   cacLinkLabel,
   lastUpdated,
@@ -37,13 +43,13 @@ export function OutcomeCard({
   events,
   details,
   debugData,
-}: CaseCardProps) {
+}: OutcomeCardProps) {
   return (
     <Card>
       <CardHeader className="space-y-0 space-x-3 flex flex-row items-center justify-between mb-2">
-        <Link href={titleHref} className="flex items-center gap-x-2 group">
+        <Link href={titleHref} className="group min-w-0">
           <CardTitle className="text-md xs:text-xl group-hover:underline">
-            {title}
+            {badge ? <TitleWithBadge title={title} badge={badge} /> : title}
           </CardTitle>
         </Link>
         <Link
@@ -75,6 +81,34 @@ export function OutcomeCard({
       </CardContent>
       {debugData ? <DebugView data={debugData} /> : null}
     </Card>
+  );
+}
+
+/** The badge stays on the line of the title's last word when the title wraps. */
+function TitleWithBadge({
+  title,
+  badge,
+}: {
+  title: string;
+  badge: OutcomeType;
+}) {
+  const lastSpace = title.lastIndexOf(" ");
+  return (
+    <>
+      {title.slice(0, lastSpace + 1)}
+      <span className="whitespace-nowrap">
+        {title.slice(lastSpace + 1)}
+        <span
+          className={cn(
+            badgeVariants({ variant: "outline" }),
+            // Matches the "Last published" badge
+            "relative -top-0.5 ml-2 align-middle border-transparent bg-slate-200 font-normal",
+          )}
+        >
+          {tabLabels[badge]}
+        </span>
+      </span>
+    </>
   );
 }
 
@@ -148,7 +182,7 @@ const classForState = (state: LabelledValue<string>): string => {
   }
 };
 
-/** A case's status, coloured by its category (pending, successful, ...). */
+/** An outcome's status, coloured by its category (pending, successful, ...). */
 export function StateBadge({ state }: { state: LabelledValue<string> }) {
   return (
     <span

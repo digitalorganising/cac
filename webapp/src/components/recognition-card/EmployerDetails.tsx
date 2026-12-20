@@ -5,17 +5,15 @@ import {
   getCompanyTypeFilterValue,
   getEntityTypeLabel,
 } from "@/lib/company";
-import {
-  type RecognitionSearchParams,
-  addParamValue,
-  recognitionSearchParamsCache,
-  recognitionSearchParamsSerializer,
-} from "@/lib/search-params";
+import type { RecognitionHrefs } from "@/lib/outcome-hrefs";
 import { RecognitionCompanySic, RecognitionOutcome } from "@/lib/types";
 
 type Props = {
   employer: RecognitionOutcome["parties"]["employer"];
   company?: RecognitionOutcome["company"];
+  /** The current search filtered to this employer. */
+  employerHref: string;
+  recognitionFilter: RecognitionHrefs["recognitionFilter"];
 };
 
 const typeBadgeClass = "rounded-md px-2.5 py-0.5 inline-block bg-slate-200";
@@ -47,18 +45,12 @@ const groupSicsBySection = (
   return [...groups.entries()];
 };
 
-const filterHref = (
-  params: RecognitionSearchParams,
-  key: keyof RecognitionSearchParams,
-  value: string,
-) => recognitionSearchParamsSerializer(addParamValue(params, key, value));
-
 const NatureOfBusiness = ({
   sics,
-  params,
+  recognitionFilter,
 }: {
   sics: RecognitionCompanySic[];
-  params: RecognitionSearchParams;
+  recognitionFilter: Props["recognitionFilter"];
 }) => {
   if (sics.length === 0) {
     return null;
@@ -71,7 +63,7 @@ const NatureOfBusiness = ({
       {sections.map(([section, entries]) => (
         <li key={section}>
           <Link
-            href={filterHref(params, "company.sics.section", section)}
+            href={recognitionFilter("company.sics.section", section)}
             className={sectionLinkClass}
           >
             {section}
@@ -80,7 +72,7 @@ const NatureOfBusiness = ({
             {entries.map((sic) => (
               <li key={sic.code} className={descriptionItemClass}>
                 <Link
-                  href={filterHref(params, "company.sics.code", sic.code)}
+                  href={recognitionFilter("company.sics.code", sic.code)}
                   className={hoverFilterLinkClass}
                   data-sic-code={sic.code}
                 >
@@ -95,10 +87,12 @@ const NatureOfBusiness = ({
   );
 };
 
-const EmployerDetails = ({ employer, company }: Props) => {
-  const params = recognitionSearchParamsCache.all();
-  const employerFilterHref = filterHref(params, "parties.employer", employer);
-
+const EmployerDetails = ({
+  employer,
+  company,
+  employerHref: employerFilterHref,
+  recognitionFilter,
+}: Props) => {
   if (!company) {
     return (
       <Link href={employerFilterHref} className={filterLinkClass}>
@@ -107,8 +101,7 @@ const EmployerDetails = ({ employer, company }: Props) => {
     );
   }
 
-  const companyTypeHref = filterHref(
-    params,
+  const companyTypeHref = recognitionFilter(
     "company.type",
     getCompanyTypeFilterValue(company),
   );
@@ -141,7 +134,10 @@ const EmployerDetails = ({ employer, company }: Props) => {
             Nature of business
           </div>
           <div className="xs:px-3 xs:pb-3 xs:pt-1 text-sm">
-            <NatureOfBusiness sics={company.sics} params={params} />
+            <NatureOfBusiness
+              sics={company.sics}
+              recognitionFilter={recognitionFilter}
+            />
           </div>
         </div>
       ) : null}

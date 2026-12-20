@@ -1,10 +1,6 @@
 import { getAccessState } from "@/lib/access";
-import {
-  accessSearchParamsCache,
-  accessUrl,
-  addParamValue,
-} from "@/lib/search-params";
-import { AccessOutcome } from "@/lib/types";
+import type { OutcomeHrefs } from "@/lib/outcome-hrefs";
+import { AccessOutcome, OutcomeType } from "@/lib/types";
 import {
   FilterLink,
   OutcomeCard,
@@ -14,25 +10,30 @@ import {
 } from "./OutcomeCard";
 
 type Props = {
-  accessCase: AccessOutcome;
+  outcome: AccessOutcome;
+  hrefs: OutcomeHrefs;
+  /** A label shown after the title (the outcome type, on All). */
+  badge?: OutcomeType;
   showDebugView?: boolean;
 };
 
 export default function AccessCard({
-  accessCase,
+  outcome,
+  hrefs,
+  badge,
   showDebugView = false,
 }: Props) {
-  const params = accessSearchParamsCache.all();
   return (
     <OutcomeCard
-      title={accessCase.title}
-      titleHref={accessUrl({ reference: accessCase.reference })}
-      cacUrl={accessCase.cacUrl}
-      cacLinkLabel="View this case on gov.uk"
-      lastUpdated={accessCase.lastUpdated}
-      timelineId={accessCase.reference}
-      events={accessCase.events}
-      debugData={showDebugView ? accessCase : undefined}
+      title={outcome.title}
+      titleHref={hrefs.reference(outcome.reference)}
+      badge={badge}
+      cacUrl={outcome.cacUrl}
+      cacLinkLabel="View this outcome on gov.uk"
+      lastUpdated={outcome.lastUpdated}
+      timelineId={outcome.reference}
+      events={outcome.events}
+      debugData={showDebugView ? outcome : undefined}
       details={
         <OutcomeDetails className="md:w-1/2">
           <dt>Status</dt>
@@ -43,25 +44,17 @@ export default function AccessCard({
           <dt>Union</dt>
           <dd>
             <UnionLinks
-              unions={accessCase.parties.unions}
-              hrefFor={(union) =>
-                accessUrl(addParamValue(params, "parties.unions", union))
-              }
+              unions={outcome.parties.unions}
+              hrefFor={(union) => hrefs.filter("parties.unions", union)}
             />
           </dd>
 
           <dt>Employer</dt>
           <dd>
             <FilterLink
-              href={accessUrl(
-                addParamValue(
-                  params,
-                  "parties.employer",
-                  accessCase.parties.employer,
-                ),
-              )}
+              href={hrefs.filter("parties.employer", outcome.parties.employer)}
             >
-              {accessCase.parties.employer}
+              {outcome.parties.employer}
             </FilterLink>
           </dd>
         </OutcomeDetails>

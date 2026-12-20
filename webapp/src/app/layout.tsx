@@ -4,7 +4,6 @@ import { Inter } from "next/font/google";
 import NextTopLoader from "nextjs-toploader";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import GithubCorner from "@/components/GithubCorner";
-import SearchHeader from "@/components/SearchHeader";
 import WigglyBarChart from "@/components/WigglyBarChart";
 import Navbar from "@/components/ui/navbar";
 import "./globals.css";
@@ -14,11 +13,11 @@ export const metadata: Metadata = {
     default: "CAC Outcomes",
     template: "%s | CAC Outcomes",
   },
-  description: "Search and explore statutory union recognition outcomes",
+  description: "Search and explore CAC recognition and access outcomes",
   metadataBase: new URL("https://cac.digitalorganis.ing"),
   openGraph: {
     title: "CAC Outcomes",
-    description: "Search and explore statutory union recognition outcomes",
+    description: "Search and explore CAC recognition and access outcomes",
   },
 };
 
@@ -46,8 +45,6 @@ export default function RootLayout({
           />
           <Navbar
             navigationLinks={[
-              { href: "/", label: "Home" },
-              { href: "/access", label: "Access" },
               { href: "/docs", label: "Documentation" },
               {
                 href: "/dashboard",
@@ -61,7 +58,6 @@ export default function RootLayout({
           />
           <GithubCorner href="https://github.com/digitalorganising/cac" />
           <main className="container max-w-(--breakpoint-xl) px-4 xs:px-5 sm:px-6 pb-6">
-            <SearchHeader />
             {children}
             <Analytics />
           </main>

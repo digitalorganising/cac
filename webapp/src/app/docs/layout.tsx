@@ -1,3 +1,4 @@
+import SearchHeader from "@/components/SearchHeader";
 import { cn } from "@/lib/utils";
 
 const proseClasses =
@@ -9,8 +10,11 @@ export default function DocsLayout({
   children: React.ReactNode;
 }) {
   return (
-    <article className={cn(proseClasses, "max-w-4xl mx-auto pt-6 sm:pt-12")}>
-      {children}
-    </article>
+    <>
+      <SearchHeader />
+      <article className={cn(proseClasses, "max-w-4xl mx-auto pt-6 sm:pt-12")}>
+        {children}
+      </article>
+    </>
   );
 }

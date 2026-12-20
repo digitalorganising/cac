@@ -49,7 +49,7 @@ Server-side code uses `@opensearch-project/opensearch` (`webapp/src/lib/queries/
 | `ACCESS_INDEX` | Access outcomes index for `/access` (e.g. `access-indexed-1012`) |
 | `AWS_REGION` / `AWS_ROLE_ARN` | Vercel OIDC → IAM role for Secrets Manager access |
 
-Terraform sets these on the Vercel project (`terraform/vercel.tf`). It also owns the project's whole firewall (`vercel_firewall_config`): a rule added in the Vercel dashboard is removed by the next `terraform apply` unless it is copied into `vercel.tf`. The recognition scraper's Bypass rule must stay first. Queries run only in **server components** and route handlers (`import "server-only"`), with results cached via Next.js `"use cache: remote"` + `cacheLife("hours")`.
+Terraform sets these on the Vercel project (`terraform/vercel.tf`). It also owns the project's whole firewall (`vercel_firewall_config`): a rule added in the Vercel dashboard is removed by the next `terraform apply` unless it is copied into `vercel.tf`. The recognition scraper's Bypass rule must stay first. Queries run only in **server components** and route handlers (`import "server-only"`), with results cached via Next.js `"use cache"` + `cacheLife("hours")` (per server instance; never `"use cache: remote"`, whose shared Vercel cache is too expensive).
 
 The webapp reads **only the indexed indices**: `RECOGNITION_INDEX` for recognition outcomes and `ACCESS_INDEX` for `/access`. It never touches the raw or augmented indices, or `disambiguated-companies`. Those are pipeline-internal; each indexer’s job is to denormalise everything the UI needs into its `*-indexed` index.
 
@@ -79,7 +79,7 @@ TypeScript contract: `webapp/src/lib/types.ts` `RecognitionOutcome`. This must m
 - **Derived dates:** `keyDates` (applicationReceived, outcomeConcluded, methodAgreed)
 - **Derived durations:** `durations.overall` / `durations.acceptance` (seconds + `eq` | `gte` relation)
 
-`RecognitionCard` (`webapp/src/components/recognition-card/`) is the main consumer. It is built on the shared `OutcomeCard` shell (`webapp/src/components/outcome-card/`: header, timeline, details slot, debug view), which `AccessCard` also uses. With `?debug=1`, it shows the raw `display` JSON.
+`RecognitionCard` (`webapp/src/components/recognition-card/`) is the main consumer. It is built on the shared `OutcomeCard` shell (`webapp/src/components/outcome-card/`: header with an optional badge after the title, timeline, details slot, debug view), which `AccessCard` also uses. Cards never build their own links: the page passes `hrefs` (`OutcomeHrefs` / `RecognitionHrefs`, `lib/outcome-hrefs.ts`), so a card links within the tab showing it (on All, recognition-only filters such as SIC section open `/recognition`). With `?debug=1`, it shows the raw `display` JSON.
 
 ### How the webapp queries OpenSearch
 
@@ -127,18 +127,21 @@ Three route handlers (`webapp/src/app/api/outcomes/`) return the same envelope, 
 
 This API is consumed by:
 
-1. **The search UI** (could call it client-side; currently uses server-side `getRecognitionOutcomes` directly on pages)
+1. **The search UI** (could call it client-side; currently uses the same query functions server-side, directly on pages)
 2. **The scraper Lambda** (`API_BASE` → `https://<vercel-domain>/api`, calling `/outcomes/recognition`) for incremental re-scraping. Calling the bare `/api/outcomes` with its recognition-only params gets a 400, so a scraper on the wrong route fails loudly
 
 Fields the scraper depends on from each recognition outcome in `/api/outcomes/recognition`'s response: `reference`, `cacUrl`, and `keyDates.lastEvent`, plus the top-level `nextPage`. It also relies on the `state`, `sort=lastEvent-desc` and `events.date.from` query params. Breaking or renaming these breaks incremental scraping.
 
 ### Pages
 
+The three search pages are tabs: **All · Recognition · Access** (navigation links styled with the shadcn tab classes, not ARIA tabs, since each tab is a page: `components/search/OutcomeTabs.tsx`), above the one search form and always its width. Each tab shows its count for the current search, taken from the page's facets request: every facets request runs on both indices, split by a `terms` aggregation on `_index` (`byKindAgg` / `kindBucketsOf` in `lib/queries/common.ts`). In each kind's bucket, a filter aggregation with the page's filters gives that tab's count. On Recognition and Access, the facets are read from that page's own kind's bucket. Bonsai can aggregate on `_index` but matches nothing when a query filters on it, so never filter on `_index`. A recognition-only filter (such as Status) brings the Access count to 0. The list searches stay on one index. Switching tabs keeps only `query`, `parties.unions`, `parties.employer` and `reference` (`tabUrl`, `lib/outcome-tabs.ts`). The three pages live in the `app/(search)/` route group, whose layout renders `TabbedSearchHeader` (title, tabs, form submitting to the current tab) once, so it stays mounted when switching tabs and only the page below reloads (`(search)/loading.tsx` is the results skeleton). Each page hands its counts to the header with `ReportOutcomeCounts` (`components/search/OutcomeCounts.tsx`); the tabs keep the last counts while the next page loads, dimmed if they were for a different search. A clicked tab shows as active at once (`useOptimistic` around `router.push` in `OutcomeTabs`), and the current page stays until the next one is ready. The root layout has only the navbar (Documentation, Dashboard); the dashboard and docs render `SearchHeader` without tabs. Pages ignore params they don't use; there are no redirects for old links.
+
 | Route | Data source |
 |-------|-------------|
-| `/` (search) | `getRecognitionOutcomes` + `getRecognitionFacets` via parallel routes (`@faceting`) |
+| `/` (All) | `getOutcomes` + `getOutcomesFacets` (unions only, both indices); cards carry a type `Badge` |
+| `/recognition` | `getRecognitionOutcomes` + `getRecognitionFacets` on `RECOGNITION_INDEX` |
 | `/access` | `getAccessOutcomes` + `getAccessFacets` (`lib/queries/access.ts`) on `ACCESS_INDEX` |
-| `/dashboard` | `dashboard.ts` aggregation helpers |
+| `/dashboard` | `dashboard.ts` aggregation helpers; recognition outcomes only (labelled so) |
 | `/docs/*` | Static MDX; no OpenSearch |
 
 ## OpenSearch indices
@@ -182,7 +185,7 @@ GOV.UK #right-of-access sections (2026+)
 - Parties are copied into `full_text`, because the document text is boilerplate.
 - Orchestrated by its own Step Function, `access-pipeline` (`terraform/state-machine/access-pipeline.asl.json`): Scraper → distributed Map → Augmenter → Indexer, with no disambiguation branch. It runs on its own schedule (`check-access`), with the same cron and `{"indexSuffix": "1012"}` as recognition. Failures alert through the same SNS topic.
 - The Lambdas are `pipeline-access-{scraper,augmenter,indexer}` (`terraform/pipeline.tf`), built from the same image. CI updates them alongside the others (`.github/workflows/pipeline.yml`, `gha.tf`).
-- The webapp lists access outcomes at `/access` (`webapp/src/app/access/page.tsx`), reading `ACCESS_INDEX` (`access-indexed-1012` on Vercel). It must match `display` from `access/transform.py`: TypeScript `AccessOutcome` in `webapp/src/lib/types.ts`. Its search params (`accessSearchParamsParser` in `search-params.ts`) are built from the same parser definitions as recognition: query, page, sort (relevance or application date), `parties.unions`, `parties.employer`, reference and debug. Query, filter and sort helpers are shared through `lib/queries/common.ts` (`searchOutcomes`, `getFilters`, `getQuery`). The root layout's `SearchHeader` keeps searches on the current section.
+- The webapp lists access outcomes at `/access` (`webapp/src/app/(search)/access/page.tsx`), reading `ACCESS_INDEX` (`access-indexed-1012` on Vercel). It must match `display` from `access/transform.py`: TypeScript `AccessOutcome` in `webapp/src/lib/types.ts`. Its search params (`accessSearchParamsParser` in `search-params.ts`) are built from the same parser definitions as recognition: query, page, sort (relevance or application date), `parties.unions`, `parties.employer`, reference and debug. Query, filter and sort helpers are shared through `lib/queries/common.ts` (`searchOutcomes`/`searchOutcomeHits`, `getFilters`, `getQuery`). Its tab's search form keeps searches on `/access`.
 
 ## Step Functions: Lambda payloads and handoffs
 
@@ -408,7 +411,7 @@ Set `MOCK_LLM=1` on augmenter to use `mock_augmentation.py` instead of live Gemi
 | Build indexed document | `pipeline/src/pipeline/transforms/__init__.py` `transform_for_index` |
 | Scraper item shape | `pipeline/src/pipeline/spider/recognition_outcome_spider.py` |
 | Webapp search API | `webapp/src/app/api/outcomes/route.ts` |
-| Webapp OpenSearch reads | `webapp/src/lib/queries/recognition.ts` (access: `access.ts`) |
+| Webapp OpenSearch reads | `webapp/src/lib/queries/recognition.ts` (access: `access.ts`; both kinds: `outcomes.ts`; shared search and the by-kind facet split for tab counts: `common.ts`) |
 | Production index name | `RECOGNITION_INDEX` env on Vercel (typically `recognition-indexed-1012`) |
 
 ## Conventions

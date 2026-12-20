@@ -31,7 +31,7 @@ export type LabelledValue<T extends string> = {
   label: string;
 };
 
-/** A timeline event; shared by every case type. */
+/** A timeline event; shared by both kinds of outcome. */
 export type OutcomeEvent<
   T extends RecognitionEventType = RecognitionEventType,
 > = {
@@ -144,7 +144,7 @@ export type RecognitionOutcome = {
 };
 
 /**
- * Access cases (references like FTA/01/2026). Must match `display` from the
+ * Access outcomes (references like FTA/01/2026). Must match `display` from the
  * pipeline's access/transform.py. Event types are a subset of `recognitionEventTypes`,
  * so they share the recognition timeline icons and colours.
  */
@@ -155,7 +155,7 @@ export const accessEventTypes = [
 export type AccessEventType = (typeof accessEventTypes)[number];
 
 /**
- * Access cases have no state machine yet: its status is derived in the webapp from the
+ * Access outcomes have no state machine yet: its status is derived in the webapp from the
  * events (`getAccessState`). Values reuse recognition state names, so they share
  * badge colours.
  */

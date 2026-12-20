@@ -1,10 +1,14 @@
 import { SearchParams } from "nuqs/server";
+import { Suspense } from "react";
 import { RecognitionFacetingControls } from "@/components/facets";
 import RecognitionCard from "@/components/recognition-card/RecognitionCard";
+import { ReportOutcomeCounts } from "@/components/search/OutcomeCounts";
 import OutcomePagination from "@/components/search/OutcomePagination";
 import ResultListControls from "@/components/search/ResultListControls";
+import { recognitionHrefs } from "@/lib/outcome-hrefs";
 import {
   RECOGNITION_PAGE_SIZE,
+  getRecognitionFacets,
   getRecognitionOutcomes,
 } from "@/lib/queries/recognition";
 import { recognitionParamsToOptions } from "@/lib/queries/util";
@@ -32,14 +36,10 @@ export async function generateMetadata({
       };
     }
   }
-  if (!!params.query) {
-    return {
-      title: params.query,
-    };
-  }
+  return { title: params.query || "Recognition outcomes" };
 }
 
-export default async function Home({
+export default async function Recognition({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
@@ -47,9 +47,13 @@ export default async function Home({
   const params = await recognitionSearchParamsCache.parse(searchParams);
   const options = recognitionParamsToOptions(RECOGNITION_PAGE_SIZE, params);
   const outcomes = getRecognitionOutcomes(options, params.debug);
+  const facets = getRecognitionFacets(options, params.debug);
   return (
     <>
-      <RecognitionFacetingControls options={options} />
+      <Suspense>
+        <ReportOutcomeCounts counts={facets.then(({ counts }) => counts)} />
+      </Suspense>
+      <RecognitionFacetingControls facetsPromise={facets} />
       <OutcomesResults
         outcomes={outcomes}
         hasQuery={params.query !== null}
@@ -74,6 +78,7 @@ async function OutcomesResults({
   const { size, docs } = await outcomes;
   const params = recognitionSearchParamsCache.all();
   const pageUrl = (n: number) => recognitionUrl({ ...params, page: n });
+  const hrefs = recognitionHrefs(params);
   return (
     <>
       <ResultListControls nResults={size} hasQuery={hasQuery}>
@@ -89,6 +94,7 @@ async function OutcomesResults({
           <RecognitionCard
             key={outcome.reference}
             outcome={outcome}
+            hrefs={hrefs}
             showDebugView={debug}
           />
         ))}
