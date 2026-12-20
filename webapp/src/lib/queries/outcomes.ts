@@ -21,10 +21,11 @@ import {
 } from "./common";
 import { facetAgg, normalizeBuckets } from "./facets";
 
-// Both kinds in one search: only fields present in both indexed mappings
+// Both kinds in one search: only fields present in both indexed mappings. The same
+// fields as the recognition tab's sorts, so both tabs list recognition outcomes alike.
 const sortFields = {
   applicationDate: "filter.keyDates.applicationReceived",
-  lastUpdated: "filter.lastUpdated",
+  lastEvent: "filter.keyDates.lastEvent",
 } as const;
 
 const getSort = (sortKey?: OutcomesSortKey, sortOrder?: SortOrder) => {
@@ -37,7 +38,7 @@ const getSort = (sortKey?: OutcomesSortKey, sortOrder?: SortOrder) => {
   }
   return [
     { _score: { order: "desc" as const } },
-    { [sortFields.lastUpdated]: { order: "desc" as const } },
+    { [sortFields.lastEvent]: { order: "desc" as const } },
     tieBreak,
   ];
 };

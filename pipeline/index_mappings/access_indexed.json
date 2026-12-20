@@ -32,6 +32,7 @@
           }
         },
         "keyDates.applicationReceived": { "type": "date" },
+        "keyDates.lastEvent": { "type": "date" },
         "events.type": { "type": "keyword" },
         "events.date": { "type": "date" }
       }
