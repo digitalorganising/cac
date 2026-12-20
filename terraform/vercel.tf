@@ -228,7 +228,7 @@ resource "vercel_firewall_config" "cac_webapp" {
     rule {
       name            = "Rule for User Agent: Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)"
       description     = "Automatically created from firewall table for User Agent Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)"
-      active          = false
+      active          = true
       condition_group = [{ conditions = [{ type = "user_agent", op = "eq", value = "Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)" }] }]
       action          = { action = "challenge" }
     }
