@@ -64,6 +64,7 @@ const NatureOfBusiness = ({
         <li key={section}>
           <Link
             href={recognitionFilter("company.sics.section", section)}
+            prefetch={false}
             className={sectionLinkClass}
           >
             {section}
@@ -73,6 +74,7 @@ const NatureOfBusiness = ({
               <li key={sic.code} className={descriptionItemClass}>
                 <Link
                   href={recognitionFilter("company.sics.code", sic.code)}
+                  prefetch={false}
                   className={hoverFilterLinkClass}
                   data-sic-code={sic.code}
                 >
@@ -95,7 +97,11 @@ const EmployerDetails = ({
 }: Props) => {
   if (!company) {
     return (
-      <Link href={employerFilterHref} className={filterLinkClass}>
+      <Link
+        href={employerFilterHref}
+        prefetch={false}
+        className={filterLinkClass}
+      >
         {employer}
       </Link>
     );
@@ -108,7 +114,11 @@ const EmployerDetails = ({
 
   return (
     <div className="flex flex-col gap-y-3">
-      <Link href={employerFilterHref} className={filterLinkClass}>
+      <Link
+        href={employerFilterHref}
+        prefetch={false}
+        className={filterLinkClass}
+      >
         {company.name}
       </Link>
       <div>
@@ -123,7 +133,11 @@ const EmployerDetails = ({
             <ExternalLinkIcon className="size-3" />
           </Link>
         ) : (
-          <Link href={companyTypeHref} className={typeBadgeLinkClass}>
+          <Link
+            href={companyTypeHref}
+            prefetch={false}
+            className={typeBadgeLinkClass}
+          >
             {getEntityTypeLabel(company)}
           </Link>
         )}

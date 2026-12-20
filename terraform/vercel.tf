@@ -168,6 +168,10 @@ resource "vercel_firewall_config" "cac_webapp" {
       condition_group = [{ conditions = [{ type = "ja4_digest", op = "eq", value = "t13d1517h2_8daaf6152771_cb7bf5808d99" }] }]
       action          = { action = "challenge" }
     }
+    # Keyed by IP, not JA4: a JA4 digest is a TLS fingerprint shared by everyone on the
+    # same browser build, so it made one bucket for most visitors. A challenge on a
+    # client-side navigation or prefetch is a 429, so the limit leaves room for tab
+    # switches and paging (card filter links don't prefetch, to keep requests down).
     rule {
       name            = "Blanket rate limit"
       description     = "Overall rate limit which incurs a challenge"
@@ -178,8 +182,8 @@ resource "vercel_firewall_config" "cac_webapp" {
         rate_limit = {
           action = "challenge"
           algo   = "fixed_window"
-          keys   = ["ja4"]
-          limit  = 30
+          keys   = ["ip"]
+          limit  = 100
           window = 60
         }
       }
