@@ -1,13 +1,14 @@
 """Canonical company records: one per employer's legal identity, keyed by a slug."""
 
-import re
-import unicodedata
 from typing import List, Literal, Optional
 
 from baml_client.types import OtherEntityType
 from pydantic import BaseModel
+from slugify import slugify as make_slug
 
 _LEGAL_SUFFIXES = {"limited", "ltd", "plc", "llp"}
+# "&" reads as "and"; apostrophes join their word ("Bishop's" → "bishops")
+_REPLACEMENTS = [["&", " and "], ["'", ""], ["’", ""]]
 
 
 class DisambiguateCompanyRequest(BaseModel):
@@ -49,16 +50,12 @@ class CompanyRecord(BaseModel):
 def slugify(name: str) -> str:
     """A readable slug for a company name: "RAIMES, CLARK & COMPANY, LIMITED" →
     "raimes-clark-and-company". Drops a leading "the" and trailing legal suffixes."""
-    ascii_name = (
-        unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
-    )
-    ascii_name = re.sub(r"['’]", "", ascii_name).replace("&", " and ")
-    words = re.findall(r"[a-z0-9]+", ascii_name)
+    words = make_slug(name, replacements=_REPLACEMENTS).split("-")
     if words and words[0] == "the":
         words = words[1:]
     while words and words[-1] in _LEGAL_SUFFIXES:
         words.pop()
-    if not words:
+    if not words or words == [""]:
         raise ValueError(f"Nothing to make a slug from in {name!r}")
     return "-".join(words)
 

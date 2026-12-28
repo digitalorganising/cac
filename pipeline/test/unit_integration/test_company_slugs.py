@@ -17,6 +17,7 @@ from company_disambiguator.records import slugify
         ("BISHOP'S STORTFORD COLLEGE", "bishops-stortford-college"),
         ("Müller UK & Ireland Group LLP", "muller-uk-and-ireland-group"),
         ("Workplace Solutions - Engie", "workplace-solutions-engie"),
+        ("Łódź Straße Ltd", "lodz-strasse"),
     ],
 )
 def test_slugify(name, slug):
