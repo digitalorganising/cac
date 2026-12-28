@@ -21,7 +21,11 @@ from company_disambiguator.records import DisambiguateCompanyRequest  # noqa: E4
 @pytest.mark.parametrize(
     "name,query",
     [
-        ("Don-Bur (Bodies & Trailers) Ltd", "Don-Bur"),
+        # Bracketed words are often part of the registered name: VEOLIA ES (UK) LIMITED
+        ("Veolia ES (UK) Limited", "Veolia ES UK"),
+        ("Don-Bur (Bodies & Trailers) Ltd", "Don-Bur Bodies Trailers"),
+        # ...but a number in brackets is the CAC's count of cases with this employer
+        ("Culina Logistics Limited (1)", "Culina Logistics"),
         ("Go West Travel Ltd t/a Norfolk Green", "Go West Travel"),
         ("Go West Travel Ltd T/A Norfolk Green", "Go West Travel"),
         ("ABC Services Limited trading as XYZ", "ABC Services"),
@@ -30,7 +34,7 @@ from company_disambiguator.records import DisambiguateCompanyRequest  # noqa: E4
         ("Wincanton Ltd.", "Wincanton"),
         ("INTO University of Exeter LLP", "INTO University of Exeter"),
         ("Raimes, Clark & Company, Limited", "Raimes, Clark Company"),
-        ("Workplace Solutions [Engie]", "Workplace Solutions"),
+        ("Workplace Solutions [Engie]", "Workplace Solutions Engie"),
         ("  Moreco   Group Ltd ", "Moreco Group"),
     ],
 )
@@ -40,11 +44,11 @@ def test_clean_query(name, query):
 
 def test_clean_query_keeps_a_name_it_would_empty():
     assert clean_query("Limited") == "Limited"
-    assert clean_query("(The Company)") == "(The Company)"
+    assert clean_query("(1)") == "(1)"
 
 
 REQUEST = DisambiguateCompanyRequest(
-    name="Don-Bur (Bodies & Trailers) Ltd",
+    name="Don-Bur Ltd",
     unions=["Unite the Union"],
     application_date="2024-01-15",
     bargaining_unit="Production workers",
@@ -96,6 +100,8 @@ async def test_second_search_uses_the_cleaned_suggestion():
     assert result == Identified(candidate=DON_BUR)
     assert [q for q, _ in companies_house.queries] == ["Don-Bur", "Don-Bur Bodies"]
     assert debug["queries"] == ["Don-Bur", "Don-Bur Bodies"]
+    # Only the second search is the last, so only then may the model not ask again
+    assert [kwargs["final_search"] for _, kwargs in llm.calls] == [False, True]
 
 
 async def test_guesses_after_two_searches_without_a_third():

@@ -33,7 +33,7 @@ class RequiresNewSearch {
     reason string @description("The brief reason why a new search is required")
 }
 
-function DisambiguateCompany(candidates: string, name: string, unions: string[], application_date: string, bargaining_unit: string, locations: string[]?) -> IdentifiedCompany  | UnidentifiedCompany | RequiresNewSearch {
+function DisambiguateCompany(candidates: string, name: string, unions: string[], application_date: string, bargaining_unit: string, locations: string[]?, final_search: bool) -> IdentifiedCompany  | UnidentifiedCompany | RequiresNewSearch {
     client BestClient
     prompt #"
         You are a UK labour researcher working on identifying organisations involved in union recognition decisions. 
@@ -65,9 +65,19 @@ function DisambiguateCompany(candidates: string, name: string, unions: string[],
         </candidates>
 
         You must NOT give an identified answer with a company that is not in the list of candidates.
-        However, if you believe that a new search of Companies House with a different search term would show the correct company, you should suggest this.
-        The candidates came from a search for a cleaned version of the name, without any bracketed text or trading name. If the name contains one, it may be the better search term.
-        
+        The candidates came from a search for a cleaned version of the name, without any trading name, legal suffix or brackets (but keeping the bracketed words).
+        {% if final_search %}
+        This was the last search: do not ask for another. Answer identified if one of the candidates is the employer.
+        Otherwise answer unidentified, with the subtype that describes the employer: Unknown if it is probably a company that the searches didn't find.
+        {% else %}
+        If no candidate is convincingly the employer, ask for a new search rather than answering unidentified, suggesting the name it is most likely registered under. For example:
+        - the operator or owner of a brand, shop, hospital, school or site named in the title (a hospital run by a healthcare group, a pharmacy chain owned by another company)
+        - the name without words describing a place, division or site ("St Edmund's School Canterbury, Kent" → "St Edmund's School Canterbury")
+        - a trading name or bracketed name in the title
+        Many universities, independent schools, charities and royal-charter bodies are registered with Companies House, so search for them before deciding they are not.
+        Only answer unidentified now if you are confident the employer is not registered there, such as a council or government department.
+        {% endif %}
+
 
         {{ ctx.output_format }}
     "#
@@ -162,6 +172,7 @@ test SimpleDisambiguationTest {
             save for those employed at Assistant Manager Level or above
         "#
         locations ["Milk and More Watford Depot (1 Odhams Trading Estate, Watford WD24 7RY)"]
+        final_search false
     }
 
     @@assert({{ this.company_number == "13537233" }})
@@ -236,6 +247,7 @@ test ComplexDisambiguationTest {
             the cleaners employed by DB Services at James Allen’s Girls’ School
         "#
         locations ["James Allen’s Girls’ School 144 East Dulwich Grove, London, SE22 8TE"]
+        final_search false
     }
 
     @@assert({{ this.company_number == "02224829" }})
@@ -331,6 +343,7 @@ test OverseasCompanyTest {
         application_date "29 March 2016"
         bargaining_unit "All Aircraft Maintenance Technicians"
         locations  ["Heathrow Airport", "London Heathrow Airport"]
+        final_search false
     }
 
     @@assert({{ this.company_number == "FC011471" }})
@@ -483,6 +496,7 @@ test NewSearchTest {
         application_date "18 April 2017"
         bargaining_unit "Drivers"
         locations ["Needham Road, Stowmarket, Suffolk"]
+        final_search false
     }
 
     @@assert({{ this.type == "requires-new-search" }})
@@ -560,6 +574,7 @@ test LocalAuthorityTest {
         application_date "30 September 2020"
         bargaining_unit "the following pay groups within West Sussex County Council: HAY; SMG4; and Public Health/Agenda for Change (AfC)"
         locations ["Chichester", "Horsham", "Worthing", "Bognor", "Crawley"]
+        final_search false
     }
 
     @@assert({{ this.type == "unidentified" }})
@@ -632,6 +647,7 @@ test CharityTest {
         application_date "30 June 2022"
         bargaining_unit "all staff members of the RSA (including permanent, temporary and fixed-term staff and paid interns), apart from the Senior Management Team (consisting at time of writing of the Chief Executive, Chief Operating Officer, incoming Chief Impact Officer and the eight directors)"
         locations ["The Royal Society for the Encouragement of the Arts, Manufacturers and Commerce, 8 John Adam Street London, WC2N 6EZ"]
+        final_search false
     }
 
     @@assert({{ this.type == "unidentified" }})

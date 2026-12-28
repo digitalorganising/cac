@@ -47,16 +47,18 @@ class Unidentified(BaseModel):
 
 Disambiguation = Union[Identified, Unidentified]
 
-_BRACKETED = re.compile(r"\([^)]*\)|\[[^\]]*\]")
+_NUMBERED = re.compile(r"\(\d+\)")
+_BRACKETS = re.compile(r"[()\[\]]")
 _TRADING_AS = re.compile(r"\s(?:t/a|trading as|operating as)\s.*$", re.IGNORECASE)
 _LEGAL_SUFFIX = re.compile(r"[\s,]+(?:ltd|limited|plc|llp)\.?$", re.IGNORECASE)
 
 
 def clean_query(name: str) -> str:
-    """The employer name as a Companies House search term: without bracketed text,
-    trading names, ampersands or a legal suffix, which all upset the search.
-    "Don-Bur (Bodies & Trailers) Ltd" → "Don-Bur"."""
-    query = _BRACKETED.sub(" ", name)
+    """The employer name as a Companies House search term: without brackets (but
+    keeping their words, often part of the registered name), the CAC's "(1)" case
+    numbers, trading names, ampersands or a legal suffix, which all upset the search.
+    "Veolia ES (UK) Limited" → "Veolia ES UK"."""
+    query = _BRACKETS.sub(" ", _NUMBERED.sub(" ", name))
     query = _TRADING_AS.sub("", f" {query} ".rstrip())
     query = query.replace("&", " ")
     query = " ".join(query.split())
@@ -99,7 +101,7 @@ async def disambiguate_company(
     debug: dict[str, Any] = {"queries": []}
     candidates_by_number: dict[str, dict] = {}
 
-    async def disambiguate_for(query: str):
+    async def disambiguate_for(query: str, final_search: bool):
         debug["queries"].append(query)
         candidates = await companies_house_client.search(
             q=query, items_per_page=CANDIDATES_PER_SEARCH
@@ -113,16 +115,17 @@ async def disambiguate_company(
             application_date=request.application_date,
             bargaining_unit=request.bargaining_unit,
             locations=request.locations,
+            final_search=final_search,
             baml_options=baml_options,
         )
 
     first_query = clean_query(request.name)
-    answer = await disambiguate_for(first_query)
+    answer = await disambiguate_for(first_query, final_search=False)
     if answer.type == "requires-new-search":
         debug["reason"] = answer.reason
         second_query = clean_query(answer.suggested_name)
         if second_query != first_query:
-            answer = await disambiguate_for(second_query)
+            answer = await disambiguate_for(second_query, final_search=True)
 
     if answer.type == "identified":
         candidate = candidates_by_number.get(answer.company_number)
