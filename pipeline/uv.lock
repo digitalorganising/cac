@@ -831,6 +831,7 @@ dependencies = [
     { name = "pymupdf4llm" },
     { name = "python-dateutil" },
     { name = "python-dotenv" },
+    { name = "python-slugify" },
     { name = "scrapy" },
     { name = "tenacity" },
     { name = "transitions" },
@@ -861,6 +862,7 @@ requires-dist = [
     { name = "pymupdf4llm", specifier = ">=0.0.25,<0.0.26" },
     { name = "python-dateutil", specifier = ">=2.9.0.post0,<3" },
     { name = "python-dotenv", specifier = ">=1.0.1,<2" },
+    { name = "python-slugify", specifier = ">=10.0.1" },
     { name = "scrapy", specifier = ">=2.14.1,<3" },
     { name = "tenacity", specifier = ">=9.0.0,<10" },
     { name = "transitions", specifier = ">=0.9.2,<0.10" },
@@ -1198,6 +1200,18 @@ wheels = [
 ]
 
 [[package]]
+name = "python-slugify"
+version = "10.0.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "text-unidecode" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ba/24/5321e53ed20648ddc2ebc3013a77526cd7aeaf89418b5099e6c96410f9f5/python_slugify-10.0.1.tar.gz", hash = "sha256:b69543fb9bc065b751a7daf34936b3dcfb876627d45f75e20ff857ef5c25b6f3", size = 77524, upload-time = "2026-12-26T23:11:30.076Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5a/44/a60b64ff1b9284cadd12c9fc35982c4c10fb09ba7cdb6be7ce5298479276/python_slugify-10.0.1-py3-none-any.whl", hash = "sha256:2a6163ef8d3e0b2c9b7d5da446fdf52bfddcc330833ef9e1c69fd6813d65bfa7", size = 16447, upload-time = "2026-12-26T23:11:29.259Z" },
+]
+
+[[package]]
 name = "pyyaml"
 version = "6.0.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1361,6 +1375,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/47/c6/ee486fd809e357697ee8a44d3d69222b344920433d3b6666ccd9b374630c/tenacity-9.1.4.tar.gz", hash = "sha256:adb31d4c263f2bd041081ab33b498309a57c77f9acf2db65aadf0898179cf93a", size = 49413, upload-time = "2026-02-07T10:45:33.841Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d7/c1/eb8f9debc45d3b7918a32ab756658a0904732f75e555402972246b0b8e71/tenacity-9.1.4-py3-none-any.whl", hash = "sha256:6095a360c919085f28c6527de529e76a06ad89b23659fa881ae0649b867a9d55", size = 28926, upload-time = "2026-02-07T10:45:32.24Z" },
+]
+
+[[package]]
+name = "text-unidecode"
+version = "1.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ab/e2/e9a00f0ccb71718418230718b3d900e71a5d16e701a3dae079a21e9cd8f8/text-unidecode-1.3.tar.gz", hash = "sha256:bad6603bb14d279193107714b288be206cac565dfa49aa5b105294dd5c4aab93", size = 76885, upload-time = "2019-08-30T21:36:45.405Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a6/a5/c0b6468d3824fe3fde30dbb5e1f687b291608f9473681bbf7dabbf5a87d7/text_unidecode-1.3-py2.py3-none-any.whl", hash = "sha256:1311f10e8b895935241623731c2ba64f4c455287888b18189350b67134a822e8", size = 78154, upload-time = "2019-08-30T21:37:03.543Z" },
 ]
 
 [[package]]

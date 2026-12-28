@@ -1,9 +1,6 @@
-from company_disambiguator.model import (
-    DisambiguatedCompany,
-    DisambiguateCompanyRequest,
-    request_to_doc_id,
-)
-from pipeline.transforms import get_parties
+from opensearchpy.exceptions import NotFoundError
+
+from company_disambiguator.records import CompanyRecord
 from pipeline.types.recognition_outcome import RecognitionOutcome
 from .types.documents import DocumentType
 from pydantic import ValidationError
@@ -41,6 +38,8 @@ def merge_decisions(accumulator, decision):
     document_url = decision.pop("document_url", None)
     extracted_data = decision.pop("extracted_data", None)
     reference = decision.pop("reference")
+    # Read separately: it's a link to a company record, not a field of the outcome
+    decision.pop("company", None)
     assert reference == accumulator.get("reference", reference)
     return {
         **merge_without_none(accumulator, decision),
@@ -61,7 +60,7 @@ def merge_decisions(accumulator, decision):
 
 
 async def merge_decisions_to_recognition_outcome(
-    client, *, index, non_pipeline_indices, reference
+    client, *, index, non_pipeline_indices, companies_index, reference
 ):
     # It makes sense to do this all in one function because it relies on the sort
     # order to merge in a simple way.
@@ -82,31 +81,22 @@ async def merge_decisions_to_recognition_outcome(
     )
 
     hits = res["hits"]["hits"]
-    maybe_outcome = {"entities": {"company": None}}
+    maybe_outcome = {}
+    company = None
 
     for hit in hits:
-        index = hit["_index"]
         decision = hit["_source"]
-
-        if decision.get("document_type") == DocumentType.acceptance_decision.value:
-            parties = get_parties(decision.get("outcome_title"))
-            extracted_data = decision.get("extracted_data", {})
-            bargaining_unit = extracted_data.get("bargaining_unit", {})
-            disambiguate_company_request = DisambiguateCompanyRequest(
-                name=parties.get("employer"),
-                unions=parties.get("unions"),
-                application_date=extracted_data.get("decision_date"),
-                bargaining_unit=bargaining_unit.get("description"),
-                locations=bargaining_unit.get("locations", None),
-            )
-            company_id = request_to_doc_id(disambiguate_company_request)
-            company = await client.get(index="disambiguated-companies", id=company_id)
-            company = DisambiguatedCompany.model_validate(
-                company["_source"]["disambiguated_company"]
-            )
-            maybe_outcome["entities"]["company"] = company
-
+        if decision.get(
+            "document_type"
+        ) == DocumentType.acceptance_decision.value and decision.get("company"):
+            try:
+                record = await client.get(index=companies_index, id=decision["company"])
+                company = CompanyRecord.model_validate(record["_source"])
+            except NotFoundError:
+                print(f"Missing company record {decision['company']!r} for {reference}")
         maybe_outcome = merge_decisions(maybe_outcome, decision)
+
+    maybe_outcome["company"] = company
 
     try:
         validated_outcome = RecognitionOutcome.model_validate(maybe_outcome)

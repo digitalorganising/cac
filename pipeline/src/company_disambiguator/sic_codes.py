@@ -1,10 +1,11 @@
 import json
 import logging
+from pathlib import Path
 from typing import List
-from company_disambiguator.model import IndustrialClassification
+from company_disambiguator.records import IndustrialClassification
 
 # Load SIC codes mapping at module level
-SIC_CODES_PATH = "./company_disambiguator/data/sic_codes.json"
+SIC_CODES_PATH = Path(__file__).parent / "data" / "sic_codes.json"
 SIC_CODES_MAPPING: dict[str, dict[str, str]] = {}
 
 try:

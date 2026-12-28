@@ -22,6 +22,7 @@ dependencies = [
     "polyfactory>=2.22.0",
     "aws-secretsmanager-caching (>=1.1.3,<2.0.0)",
     "async-batcher>=0.2.2",
+    "python-slugify>=10.0.1",
 ]
 
 [dependency-groups]

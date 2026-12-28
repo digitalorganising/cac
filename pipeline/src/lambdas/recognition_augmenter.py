@@ -1,5 +1,5 @@
 import os
-from pipeline.transforms import get_parties
+from pipeline.disambiguation_request import disambiguation_request
 from pipeline.recognition_indices import AUGMENTED_NAMESPACE
 from pipeline.types.decisions import (
     DecisionRaw,
@@ -32,20 +32,8 @@ async def augment_doc(doc: DecisionRaw):
 
 
 def transform_for_next_step(transformed_doc):
-    if transformed_doc["document_type"] != DocumentType.acceptance_decision.value:
-        return {}
-    extracted_data = transformed_doc.get("extracted_data", None)
-    if not extracted_data:
-        return {}
-    parties = get_parties(transformed_doc["outcome_title"])
-    bargaining_unit = extracted_data["bargaining_unit"]
-    return {
-        "name": parties["employer"],
-        "unions": parties["unions"],
-        "application_date": extracted_data["decision_date"],
-        "bargaining_unit": bargaining_unit["description"],
-        "locations": bargaining_unit.get("locations", None),
-    }
+    request = disambiguation_request(transformed_doc)
+    return request.model_dump() if request else {}
 
 
 async def process_ref(ref: DocumentRef):

@@ -1,9 +1,8 @@
 import copy
 
 import pytest
+from opensearchpy.exceptions import NotFoundError
 from pydantic import ValidationError
-
-from company_disambiguator.model import DisambiguateCompanyRequest, request_to_doc_id
 
 import pipeline.decisions_to_recognition_outcomes as decisions_to_recognition_outcomes
 from pipeline.decisions_to_recognition_outcomes import (
@@ -11,24 +10,17 @@ from pipeline.decisions_to_recognition_outcomes import (
     merge_decisions_to_recognition_outcome,
     merge_without_none,
 )
-from pipeline.transforms import get_parties
 from pipeline.types.documents import DocumentType
 
 
-def disambiguate_request_from_acceptance_decision(
-    decision: dict,
-) -> DisambiguateCompanyRequest:
-    """Mirror ``merge_decisions_to_recognition_outcome`` company lookup fields."""
-    parties = get_parties(decision["outcome_title"])
-    extracted_data = decision.get("extracted_data", {})
-    bargaining_unit = extracted_data.get("bargaining_unit", {})
-    return DisambiguateCompanyRequest(
-        name=parties["employer"],
-        unions=parties["unions"],
-        application_date=extracted_data["decision_date"],
-        bargaining_unit=bargaining_unit["description"],
-        locations=bargaining_unit.get("locations"),
-    )
+def company_record(slug, name, number):
+    return {
+        "id": slug,
+        "label": name,
+        "type": "identified",
+        "companies_house_number": number,
+        "registered_name": name.upper(),
+    }
 
 
 @pytest.fixture
@@ -89,10 +81,7 @@ class MockOpenSearchClient:
         try:
             doc = self.get_documents[key]
         except KeyError as e:
-            raise KeyError(
-                f"No get() fixture for index={index!r} id={id!r}; "
-                f"have keys={list(self.get_documents)}"
-            ) from e
+            raise NotFoundError(404, "not_found", {}) from e
         return copy.deepcopy(doc)
 
     def _apply_sort(self, results, sort_specs):
@@ -267,6 +256,7 @@ async def test_merge_decisions_to_recognition_outcomes_basic(mock_client_with_da
             mock_client_with_data,
             index="test-index",
             non_pipeline_indices=set(),
+            companies_index="companies",
             reference=ref,
         )
         assert outcome is not None
@@ -284,7 +274,7 @@ async def test_merge_decisions_to_recognition_outcomes_basic(mock_client_with_da
         == "TUR1/1234/2024"
     )
     for o in outcomes:
-        assert o.entities.company is None
+        assert o.company is None
     assert mock_client_with_data.get_calls == []
 
 
@@ -296,6 +286,7 @@ async def test_merge_decisions_to_recognition_outcomes_single_reference(
         mock_client_with_data,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/1234/2024",
     )
     assert outcome is not None
@@ -306,14 +297,14 @@ async def test_merge_decisions_to_recognition_outcomes_single_reference(
     assert "recognition_decision" in outcome.document_urls
     assert "application_received" in outcome.extracted_data
     assert "recognition_decision" in outcome.extracted_data
-    assert outcome.entities.company is None
+    assert outcome.company is None
     assert mock_client_with_data.get_calls == []
 
 
-async def test_merge_decisions_to_outcome_acceptance_decision_loads_disambiguated_company(
+async def test_merge_decisions_to_outcome_loads_the_linked_company(
     merge_decisions_on_deepcopy,
 ):
-    """Acceptance decisions trigger a company lookup keyed by parties + extracted data."""
+    """An acceptance decision's company link loads that company record."""
     decisions = [
         {
             "reference": "TUR1/1234/2024",
@@ -339,25 +330,12 @@ async def test_merge_decisions_to_outcome_acceptance_decision_loads_disambiguate
             "outcome_url": "https://example.com/outcome/TUR1/1234/2024",
             "outcome_title": "Unite & Acme Ltd",
             "last_updated": "2024-03-01T10:00:00Z",
+            "company": "acme",
         },
     ]
-    req = disambiguate_request_from_acceptance_decision(decisions[0])
-    company_id = request_to_doc_id(req)
-    disambiguated = {
-        "type": "identified",
-        "company_name": "Acme Ltd",
-        "company_number": "01234567",
-        "industrial_classifications": [
-            {
-                "sic_code": "62020",
-                "description": "Computer consultancy activities",
-                "section": "J",
-            }
-        ],
-    }
     get_documents = {
-        ("disambiguated-companies", company_id): {
-            "_source": {"disambiguated_company": disambiguated},
+        ("companies", "acme"): {
+            "_source": company_record("acme", "Acme Ltd", "01234567")
         }
     }
     mock_client = MockOpenSearchClient(decisions, get_documents=get_documents)
@@ -366,16 +344,69 @@ async def test_merge_decisions_to_outcome_acceptance_decision_loads_disambiguate
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/1234/2024",
     )
 
     assert outcome is not None
-    assert mock_client.get_calls == [
-        {"index": "disambiguated-companies", "id": company_id}
-    ]
-    assert outcome.entities.company is not None
-    assert outcome.entities.company.root.type == "identified"
-    assert outcome.entities.company.root.company_name == "Acme Ltd"
+    assert mock_client.get_calls == [{"index": "companies", "id": "acme"}]
+    assert outcome.company.id == "acme"
+    assert outcome.company.companies_house_number == "01234567"
+
+
+async def test_merge_decisions_to_outcome_with_a_missing_company_record(
+    merge_decisions_on_deepcopy,
+):
+    """A link to a record that no longer exists leaves the outcome without a company,
+    rather than failing the pipeline run."""
+    decision = {
+        "reference": "TUR1/1234/2024",
+        "document_type": "acceptance_decision",
+        "document_content": "Application accepted",
+        "extracted_data": None,
+        "outcome_url": "https://example.com/outcome/TUR1/1234/2024",
+        "outcome_title": "Unite & Acme Ltd",
+        "last_updated": "2024-03-01T10:00:00Z",
+        "company": "deleted",
+    }
+    outcome = await merge_decisions_to_recognition_outcome(
+        MockOpenSearchClient([decision]),
+        index="test-index",
+        non_pipeline_indices=set(),
+        companies_index="companies",
+        reference="TUR1/1234/2024",
+    )
+
+    assert outcome.company is None
+
+
+async def test_merge_decisions_to_outcome_without_a_company_link(
+    merge_decisions_on_deepcopy,
+):
+    """An acceptance decision not linked yet leaves the outcome without a company."""
+    decision = {
+        "reference": "TUR1/1234/2024",
+        "document_type": "application_withdrawn",
+        "document_content": "Withdrawn",
+        "document_url": "https://example.com/withdrawn",
+        "extracted_data": None,
+        "outcome_url": "https://example.com/outcome/TUR1/1234/2024",
+        "outcome_title": "Unite & Acme Ltd",
+        "last_updated": "2024-03-01T10:00:00Z",
+        "company": None,
+    }
+    mock_client = MockOpenSearchClient([decision])
+
+    outcome = await merge_decisions_to_recognition_outcome(
+        mock_client,
+        index="test-index",
+        non_pipeline_indices=set(),
+        companies_index="companies",
+        reference="TUR1/1234/2024",
+    )
+
+    assert outcome.company is None
+    assert mock_client.get_calls == []
 
 
 async def test_merge_decisions_to_recognition_outcomes_empty_results():
@@ -386,6 +417,7 @@ async def test_merge_decisions_to_recognition_outcomes_empty_results():
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/9999/2024",
     )
     assert outcome is None
@@ -432,6 +464,7 @@ async def test_merge_decisions_to_recognition_outcomes_multiple_decisions_per_re
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/1234/2024",
     )
     assert outcome is not None
@@ -483,6 +516,7 @@ async def test_merge_decisions_to_recognition_outcomes_sort_order():
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/1234/2024",
     )
     assert outcome is not None
@@ -506,6 +540,7 @@ async def test_merge_decisions_to_recognition_outcomes_search_parameters(
             mock_client_with_data,
             index="test-index",
             non_pipeline_indices=set(),
+            companies_index="companies",
             reference=ref,
         )
 
@@ -559,6 +594,7 @@ async def test_merge_decisions_to_recognition_outcomes_two_application_withdrawn
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/1081(2018)",
     )
     assert outcome is not None
@@ -595,6 +631,7 @@ async def test_merge_decisions_to_recognition_outcomes_para_35_decision():
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/1234/2024",
     )
     assert outcome is not None
@@ -641,6 +678,7 @@ async def test_merge_decisions_to_recognition_outcomes_para_35_decision_invalid(
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/5678/2024",
     )
     assert outcome is not None
@@ -690,18 +728,11 @@ async def test_merge_decisions_to_recognition_outcomes_para_35_with_other_decisi
         "outcome_url": "https://example.com/outcome/TUR1/9999/2024",
         "outcome_title": "GMB & Test Employer Ltd",
         "last_updated": "2024-03-15T10:00:00Z",
-    }
-    req = disambiguate_request_from_acceptance_decision(acceptance_decision)
-    company_id = request_to_doc_id(req)
-    disambiguated = {
-        "type": "identified",
-        "company_name": "Test Employer Ltd",
-        "company_number": "09999999",
-        "industrial_classifications": [],
+        "company": "test-employer",
     }
     get_documents = {
-        ("disambiguated-companies", company_id): {
-            "_source": {"disambiguated_company": disambiguated},
+        ("companies", "test-employer"): {
+            "_source": company_record("test-employer", "Test Employer Ltd", "09999999")
         }
     }
     mock_client = MockOpenSearchClient(
@@ -729,6 +760,7 @@ async def test_merge_decisions_to_recognition_outcomes_para_35_with_other_decisi
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/9999/2024",
     )
     assert outcome is not None
@@ -756,11 +788,8 @@ async def test_merge_decisions_to_recognition_outcomes_para_35_with_other_decisi
     # Verify acceptance_decision data
     assert outcome.extracted_data["acceptance_decision"].success is True
 
-    assert mock_client.get_calls == [
-        {"index": "disambiguated-companies", "id": company_id}
-    ]
-    assert outcome.entities.company is not None
-    assert outcome.entities.company.root.company_name == "Test Employer Ltd"
+    assert mock_client.get_calls == [{"index": "companies", "id": "test-employer"}]
+    assert outcome.company.label == "Test Employer Ltd"
 
 
 async def test_merge_decisions_to_recognition_outcomes_validation_error_last_updated():
@@ -788,6 +817,7 @@ async def test_merge_decisions_to_recognition_outcomes_validation_error_last_upd
         mock_client,
         index="test-index",
         non_pipeline_indices=set(),
+        companies_index="companies",
         reference="TUR1/1234/2024",
     )
     assert outcome is None
@@ -819,6 +849,7 @@ async def test_merge_decisions_to_recognition_outcomes_validation_error_other_fi
             mock_client,
             index="test-index",
             non_pipeline_indices=set(),
+            companies_index="companies",
             reference="TUR1/1234/2024",
         )
 

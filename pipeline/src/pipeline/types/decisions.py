@@ -80,6 +80,8 @@ date_only_mapping = {
 class DecisionAugmentedAcceptance(DecisionRaw):
     document_type: Literal[DocumentType.acceptance_decision]
     extracted_data: baml_types.AcceptanceDecision
+    # No company field: the disambiguator writes `company` (a slug) straight onto the
+    # indexed decision, and the augmenter's partial update leaves it in place
 
 
 bargaining_unit_mapping = {
@@ -259,6 +261,7 @@ class DecisionAugmented(RootModel):
 
 decision_augmented_mapping = {
     **decision_raw_mapping,
+    "company": {"type": "keyword"},
     "extracted_data": {
         "properties": {
             **acceptance_decision_mapping,

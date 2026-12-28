@@ -1,0 +1,54 @@
+{
+  "dynamic": "strict",
+  "properties": {
+    "id": {
+      "type": "keyword"
+    },
+    "label": {
+      "type": "text",
+      "fields": {
+        "keyword": {
+          "type": "keyword"
+        }
+      }
+    },
+    "type": {
+      "type": "keyword"
+    },
+    "subtype": {
+      "type": "keyword"
+    },
+    "companies_house_number": {
+      "type": "keyword"
+    },
+    "registered_name": {
+      "type": "text",
+      "fields": {
+        "keyword": {
+          "type": "keyword"
+        }
+      }
+    },
+    "industrial_classifications": {
+      "properties": {
+        "sic_code": {
+          "type": "keyword"
+        },
+        "description": {
+          "type": "keyword"
+        },
+        "section": {
+          "type": "keyword"
+        }
+      }
+    },
+    "alternative_names": {
+      "type": "text",
+      "fields": {
+        "keyword": {
+          "type": "keyword"
+        }
+      }
+    }
+  }
+}

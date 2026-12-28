@@ -1,6 +1,6 @@
 import json
 import re
-from company_disambiguator.model import DisambiguatedCompany
+from company_disambiguator.records import CompanyRecord, name_key
 
 from .events import EventsBuilder, events_from_outcome
 from .model import EventType, OutcomeState
@@ -191,12 +191,21 @@ def get_durations(key_dates, outcome: RecognitionOutcome):
     }
 
 
-def get_company(company: DisambiguatedCompany):
-    company = company.root
-
-    common = {
+def get_company(company: CompanyRecord, employer_name: str):
+    """display.company: the employer's record, named as in this outcome's title."""
+    identified = company.type == "identified"
+    differs = identified and name_key(employer_name) != name_key(
+        company.registered_name
+    )
+    # Every key, null where it doesn't apply: the indexer's partial updates would
+    # otherwise keep a key from a previous company
+    return {
         "type": company.type,
-        "name": company.company_name,
+        "name": employer_name,
+        "number": company.companies_house_number,
+        # A trading or former name, not just "Ltd" written as "LIMITED"
+        "registeredName": company.registered_name if differs else None,
+        "subtype": company.subtype,
         "sics": [
             {
                 "code": sic.sic_code,
@@ -206,19 +215,6 @@ def get_company(company: DisambiguatedCompany):
             for sic in company.industrial_classifications
         ],
     }
-
-    if company.type == "identified":
-        return {
-            **common,
-            "number": company.company_number,
-        }
-    elif company.type == "unidentified":
-        return {
-            **common,
-            "subtype": company.subtype,
-        }
-    else:
-        raise ValueError(f"Unknown company type: {company.type}")
 
 
 def get_company_type_filter_value(company: dict):
@@ -254,7 +250,7 @@ def transform_for_index(outcome: RecognitionOutcome):
     durations = get_durations(key_dates, outcome)
     json_state = {"value": state.value, "label": state.label}
     company = (
-        get_company(outcome.entities.company) if outcome.entities.company else None
+        get_company(outcome.company, parties["employer"]) if outcome.company else None
     )
 
     return {

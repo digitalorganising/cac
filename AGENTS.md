@@ -24,7 +24,7 @@ UK CAC (Central Arbitration Committee) outcomes, of two kinds: **recognition out
 GOV.UK (scrapy)
     → Recognition scraper Lambda → recognition-raw[-suffix]          (DecisionRaw)
     → Recognition augmenter Lambda → recognition-augmented[-suffix]  (DecisionAugmented)
-    → [acceptance only] Company Disambiguator → disambiguated-companies
+    → [acceptance only] Company Disambiguator → companies[-suffix], and `company` on the decision
     → Recognition indexer Lambda → recognition-indexed[-suffix]      (display / filter / facet)
     → Next.js webapp (RECOGNITION_INDEX env)
 ```
@@ -51,7 +51,7 @@ Server-side code uses `@opensearch-project/opensearch` (`webapp/src/lib/queries/
 
 Terraform sets these on the Vercel project (`terraform/vercel.tf`). It also owns the project's whole firewall (`vercel_firewall_config`): a rule added in the Vercel dashboard is removed by the next `terraform apply` unless it is copied into `vercel.tf`. The recognition scraper's Bypass rule must stay first. Queries run only in **server components** and route handlers (`import "server-only"`), with results cached via Next.js `"use cache"` + `cacheLife("hours")` (per server instance; never `"use cache: remote"`, whose shared Vercel cache is too expensive).
 
-The webapp reads **only the indexed indices**: `RECOGNITION_INDEX` for recognition outcomes and `ACCESS_INDEX` for `/access`. It never touches the raw or augmented indices, or `disambiguated-companies`. Those are pipeline-internal; each indexer’s job is to denormalise everything the UI needs into its `*-indexed` index.
+The webapp reads **only the indexed indices**: `RECOGNITION_INDEX` for recognition outcomes and `ACCESS_INDEX` for `/access`. It never touches the raw or augmented indices, or `companies`. Those are pipeline-internal; each indexer’s job is to denormalise everything the UI needs into its `*-indexed` index.
 
 ### What each stored document contains
 
@@ -72,7 +72,7 @@ TypeScript contract: `webapp/src/lib/types.ts` `RecognitionOutcome`. This must m
 - **Identity:** `title`, `reference`, `cacUrl`, `lastUpdated`
 - **Status:** `state` (`{value, label}`), derived from the event state machine
 - **Parties:** `parties.unions`, `parties.employer` (parsed from title)
-- **Company:** optional `company` (`identified` with `number` + `sics`, or `unidentified` with `subtype`)
+- **Company:** optional `company`: the employer's record (`type`, `sics`), named as in this title (`name`); `number`, `registeredName` (only where it really differs from `name`) and `subtype` are always present, null where they don't apply
 - **Bargaining unit:** optional `bargainingUnit` (size, membership, description, locations, petitionSignatures)
 - **Ballot:** optional `ballot` (turnout, eligible, inFavor/against/spoiled breakdowns)
 - **Timeline:** `events[]` — `{type: {value, label}, date, description?, sourceDocumentUrl?}`
@@ -153,7 +153,7 @@ All pipeline indices use `"dynamic": "strict"`. **Adding a field without updatin
 |-------|-----------|--------------------------|----------------|
 | `recognition-raw[-suffix]` | Recognition scraper | `DecisionRaw` | `decision_raw_mapping` in `pipeline/src/pipeline/types/decisions.py` |
 | `recognition-augmented[-suffix]` | Recognition augmenter | `DecisionAugmented` (discriminated union) | `decision_augmented_mapping` in same file |
-| `disambiguated-companies` | Company disambiguator | `StoredResult` | `pipeline/index_mappings/disambiguated_companies.json` |
+| `companies[-suffix]` | Company disambiguator | `CompanyRecord` | `pipeline/index_mappings/companies.json` |
 | `recognition-withdrawals` | Manual / test data only | Same as augmented | Same as `decision_augmented_mapping` |
 | `recognition-indexed[-suffix]` | Recognition indexer | Built by `transform_for_index()` | `pipeline/index_mappings/recognition_indexed.json` |
 | `access-raw[-suffix]` | Access scraper | `AccessDecisionRaw` | `access_decision_raw_mapping` in `pipeline/src/pipeline/access/types.py` |
@@ -165,7 +165,7 @@ All pipeline indices use `"dynamic": "strict"`. **Adding a field without updatin
 **Document IDs:**
 - Per-decision: `{reference}:{document_type}` (e.g. `TUR1/0123/24:acceptance_decision`)
 - Per-outcome (indexed): `reference` string (e.g. `TUR1/0123/24`)
-- Disambiguated company: deterministic hash of request (`company_disambiguator/model.py` `request_to_doc_id`, keyed by `hash_version`)
+- Company record: its slug (`company_disambiguator/records.py` `slugify`)
 
 ## Access outcomes
 
@@ -232,7 +232,7 @@ Extra top-level fields (`name`, `unions`, etc.) are only present for `acceptance
 
 ### Augmenter → Company Disambiguator (acceptance only)
 
-**Input:** fields from augmenter output (not the full `ref`):
+**Input:** fields from augmenter output (built by `pipeline/disambiguation_request.py`), plus the augmented decision's `ref`:
 
 ```json
 {
@@ -241,19 +241,20 @@ Extra top-level fields (`name`, `unions`, etc.) are only present for `acceptance
   "application_date": "2024-01-15",
   "bargaining_unit": "...",
   "locations": ["..."],
+  "ref": { "_id": "TUR1/0123/24:acceptance_decision", "_index": "recognition-augmented-1012" },
   "force": false
 }
 ```
 
-Model: `DisambiguateCompanyLambdaEvent` (`company_disambiguator/model.py`).
+Model: `CompanyDisambiguatorEvent` (`lambdas/company_disambiguator.py`). The flow is `company_disambiguator/disambiguate.py` `link_company`: a decision that already has a `company` keeps it unless `force`; otherwise it disambiguates (at most two Companies House searches, the cleaned name then the model's suggestion), finds or creates the record (`store.py`), and writes the slug onto the decision.
 
-**Output:** `DocumentRef` to `disambiguated-companies` index (the augmenter's `ref` is preserved separately in the state machine).
+**Output:** `{"ref": <the decision's ref>, "company": "<slug>"}` (the state machine passes the augmenter's `ref` on to the indexer itself).
 
 ### Augmenter / Disambiguator → Indexer
 
 **Input:** `{"ref": <DocumentRef>}` pointing at an augmented decision index.
 
-Indexer merges **all decisions sharing the same outcome `reference`** from `recognition-augmented[-suffix]` plus `recognition-withdrawals`, attaches company from `disambiguated-companies`, validates as `Outcome`, then writes to `recognition-indexed[-suffix]`.
+Indexer merges **all decisions sharing the same outcome `reference`** from `recognition-augmented[-suffix]` plus `recognition-withdrawals`, attaches the company record the acceptance decision's `company` links to, validates as `RecognitionOutcome`, then writes to `recognition-indexed[-suffix]`.
 
 ## Schema layers (update all relevant layers)
 
@@ -279,7 +280,8 @@ Generated types land in `baml_client/types` (imported as `baml_client.types` in 
 | `DecisionRaw` | `pipeline/src/pipeline/types/decisions.py` | Scraped document before LLM |
 | `DecisionAugmented*` | same | Per-type augmented docs; `extracted_data` typed from BAML |
 | `RecognitionOutcome` | `pipeline/src/pipeline/types/recognition_outcome.py` | Merged per-outcome view before indexing |
-| `DisambiguateCompanyRequest` / `DisambiguatedCompany` | `company_disambiguator/model.py` | Company resolution |
+| `DisambiguateCompanyRequest` | `company_disambiguator/records.py` | What the disambiguator is given |
+| `CompanyRecord` | `company_disambiguator/records.py` | One employer's legal identity, in `companies` |
 | `Event` / `EventType` / `OutcomeState` | `pipeline/src/pipeline/transforms/model.py` | Event timeline & state machine |
 
 `DecisionAugmented` is a **discriminated union on `document_type`**. New document types need: enum value, BAML extractor, augmented subclass, mapping fragment, `augmentation.get_extracted_data` case, `events_from_decision` handlers, and usually updates to `document_classifier.py` title map.
@@ -288,7 +290,7 @@ Generated types land in `baml_client/types` (imported as `baml_client.types` in 
 
 **Inline Python dicts** (raw & augmented): `decision_raw_mapping`, `decision_augmented_mapping`, and per-type `*_mapping` dicts in `decisions.py`. Augmented `extracted_data` merges all per-type property dicts into one object (fields from different types coexist in the mapping).
 
-**JSON files** (indexed & disambiguated): `pipeline/index_mappings/`. The indexed mapping defines:
+**JSON files** (indexed & companies): `pipeline/index_mappings/`. The indexed mapping defines:
 - `documents.*` — raw text per decision type (`full_text` for search)
 - `display` — `enabled: false`; full UI payload (camelCase)
 - `filter.*` — flat fields for queries/sorts (dot-separated keys, camelCase leaf names)
@@ -300,7 +302,7 @@ Generated types land in `baml_client/types` (imported as `baml_client.types` in 
 
 `RecognitionOutcome`, `RecognitionEvent`, `RecognitionEventType`, `RecognitionState`, etc. must mirror `display` from `transform_for_index()`.
 
-**Naming:** Pipeline internals use `snake_case`; indexed `display` / `filter` / API JSON use `camelCase`. Company fields: pipeline `DisambiguatedCompany` uses `company_name`, `company_number`, `industrial_classifications`; indexed `display.company` uses `name`, `number`, `sics`.
+**Naming:** Pipeline internals use `snake_case`; indexed `display` / `filter` / API JSON use `camelCase`. Company fields: pipeline `CompanyRecord` uses `label`, `registered_name`, `companies_house_number`, `industrial_classifications`; indexed `display.company` uses `registeredName`, `number`, `sics`, plus `name` (the employer as named in this outcome's title).
 
 ### 5. Webapp queries (`webapp/src/lib/queries/`)
 
@@ -346,7 +348,7 @@ Request fields (from acceptance decision + parsed outcome title):
 | `bargaining_unit` | `extracted_data.bargaining_unit.description` |
 | `locations` | `extracted_data.bargaining_unit.locations` |
 
-Indexer looks up company by `request_to_doc_id()` — **must match** the disambiguator's stored `id`. Bump `hash_version` in `model.py` to invalidate all cached disambiguations when lookup logic changes.
+**Canonical company records.** One record per employer's legal identity in `companies[-suffix]` (suffixed like the recognition indices, from the decision's index; `index_mappings/companies.json`, model `CompanyRecord` in `company_disambiguator/records.py`), keyed by a readable slug (`slugify` of the registered name, or of the title's employer for an unidentified employer, so unidentified names with the same slug share a record). A record holds what Companies House gives at creation (registered name, previous names, SIC codes, guessed when there are none) and the first title's employer as `label`; it is never updated. Records never list outcomes: the outcome points at its record through `company` (a slug) on its `acceptance_decision` in `recognition-augmented`. The disambiguator writes it; the augmenter's model has no such field, so re-augmenting (including the scheduled re-scrapes of every open outcome) keeps the link and costs no disambiguation. Only `force` (`scripts/reindex_companies.py '<query>'`) disambiguates a linked decision again; then redrive those outcomes with `--no-augment`. The indexer copies the record into `display.company`; a link to a missing record leaves the outcome without a company. There are no hand corrections. To rebuild records (they go stale), delete `companies-<suffix>`, then force every acceptance decision again: `reindex_companies.py '{"match_all":{}}'`, which costs 1–2 LLM calls and up to two Companies House searches per outcome. Filtering by company ID or name is planned but not built.
 
 ## Checklist: changing a schema field
 

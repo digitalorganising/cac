@@ -61,6 +61,7 @@ test_decision_docs = [
         "document_type": "acceptance_decision",
         "document_content": "test",
         "document_url": "https://www.gov.uk/government/publications/cac-outcome-unison-abbey-healthcare/acceptance-decision",
+        "company": "abbey-healthcare",
         "extracted_data": {
             "decision_date": "17 July 2018",
             "bargaining_unit": {
@@ -105,29 +106,21 @@ test_decision_docs = [
     },
 ]
 
-test_disambiguated_company_docs = [
+test_company_docs = [
     {
-        "input": {
-            "name": "Abbey Healthcare",
-            "unions": ["UNISON"],
-            "application_date": "17 July 2018",
-            "bargaining_unit": "All Abbey Healthcare employees , including home manager, working in the residential care home",
-            "locations": ["Farnworth Care Home, Church St, Bolton BL4 8AG"],
-        },
-        "id": "5d2db102d1",
-        "disambiguated_company": {
-            "company_number": "05156742",
-            "company_name": "Abbey Healthcare",
-            "industrial_classifications": [
-                {
-                    "sic_code": "87100",
-                    "description": "Residential nursing care facilities",
-                    "section": "Human health and social work activities",
-                }
-            ],
-            "type": "identified",
-        },
-    }
+        "id": "abbey-healthcare",
+        "label": "Abbey Healthcare",
+        "type": "identified",
+        "companies_house_number": "05156742",
+        "registered_name": "ABBEY HEALTHCARE (FARNWORTH) LIMITED",
+        "industrial_classifications": [
+            {
+                "sic_code": "87100",
+                "description": "Residential nursing care facilities",
+                "section": "Human health and social work activities",
+            }
+        ],
+    },
 ]
 
 
@@ -140,10 +133,8 @@ async def test_indexer(opensearch_client):
     ) as withdrawals, index_for_test(
         "recognition-indexed", suffix=augmented.suffix
     ) as indexed, index_for_test(
-        "disambiguated-companies",
-        initial_docs=test_disambiguated_company_docs,
-        no_suffix=True,
-    ) as disambiguated_companies:
+        "companies", suffix=augmented.suffix, initial_docs=test_company_docs
+    ):
         events = [
             {
                 "ref": {
@@ -180,9 +171,12 @@ async def test_indexer(opensearch_client):
         assert "company" in merged_outcome["_source"]["display"]
         company = merged_outcome["_source"]["display"]["company"]
         assert company is not None
+        assert company["name"] == "Abbey Healthcare"
+        assert company["registeredName"] == "ABBEY HEALTHCARE (FARNWORTH) LIMITED"
         assert company["number"] == "05156742"
         assert len(company["sics"]) == 1
         assert company["sics"][0]["code"] == "87100"
+        assert withdrawn_outcome["_source"]["display"]["company"] is None
 
         withdrawn_date = next(
             e

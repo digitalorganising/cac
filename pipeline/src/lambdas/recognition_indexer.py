@@ -10,7 +10,15 @@ from pipeline.recognition_indices import (
     WITHDRAWALS_INDEX,
 )
 
-from . import RefEvent, client, DocumentRef, lambda_friendly_run_async, map_doc
+from company_disambiguator.store import COMPANIES_NAMESPACE
+from . import (
+    RefEvent,
+    client,
+    DocumentRef,
+    destination_index,
+    lambda_friendly_run_async,
+    map_doc,
+)
 
 
 def transform_if_possible(outcome):
@@ -33,6 +41,9 @@ async def process_event(event: RefEvent):
         client,
         index=decision_ref.index,
         non_pipeline_indices={WITHDRAWALS_INDEX},
+        companies_index=destination_index(
+            source_index=decision_ref.index, dest_namespace=COMPANIES_NAMESPACE
+        ),
         reference=outcome_reference,
     )
     if outcome is None:

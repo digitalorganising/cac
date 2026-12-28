@@ -21,7 +21,7 @@ from lambdas import destination_index, get_index_suffix  # noqa: E402
         ("access-raw-1012", "1012"),
         ("access-indexed", None),
         ("recognition-withdrawals", None),
-        ("disambiguated-companies", None),
+        ("companies", None),
     ],
 )
 def test_get_index_suffix_cases(index_name, suffix):

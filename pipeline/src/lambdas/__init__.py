@@ -62,7 +62,7 @@ def get_index_suffix(index_name):
 
 
 class DocumentRef(BaseModel):
-    """OpenSearch document pointer; extra keys (e.g. disambiguated_company) allowed for indexer."""
+    """OpenSearch document pointer; extra keys allowed."""
 
     model_config = ConfigDict(extra="allow")
 
