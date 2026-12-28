@@ -246,5 +246,11 @@ resource "vercel_firewall_config" "cac_webapp" {
       condition_group = [{ conditions = [{ type = "ja4_digest", op = "eq", value = "t13d1517h2_8daaf6152771_dcad5a053991" }] }]
       action          = { action = "challenge" }
     }
+    rule {
+      name            = "Rule for AS Number: 24940"
+      description     = "Automatically created from firewall table for AS Name: Hetzner Online GmbH"
+      condition_group = [{ conditions = [{ type = "geo_as_number", op = "eq", value = "24940" }] }]
+      action          = { action = "challenge" }
+    }
   }
 }
