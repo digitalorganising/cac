@@ -119,9 +119,13 @@ export type RecognitionCompanySic = {
 
 export type RecognitionCompany = {
   type: "identified" | "unidentified";
+  /** The employer as named in this outcome's title. */
   name: string;
-  number?: string;
-  subtype?: CompanySubtype;
+  /** Companies House name, only where it really differs from `name` (a trading or
+   * former name, not just "Ltd" written as "LIMITED"). */
+  registeredName?: string | null;
+  number?: string | null;
+  subtype?: CompanySubtype | null;
   sics: RecognitionCompanySic[];
 };
 

@@ -6,7 +6,6 @@ from pipeline.transforms.model import EventType
 from pipeline.transforms.document_classifier import DocumentType
 from pipeline.types.recognition_outcome import (
     RecognitionOutcome,
-    RecognitionOutcomeEntities,
 )
 from baml_client import types as baml_types
 
@@ -38,7 +37,6 @@ def create_outcome(
         outcome_title=outcome_title,
         documents=documents,
         document_urls=document_urls,
-        entities=RecognitionOutcomeEntities(),
         extracted_data=extracted_data,
     )
 
@@ -754,7 +752,6 @@ def test_events_from_outcome_none_extracted_data():
         outcome_title="Test Outcome TUR1/3333(2024)",
         documents={},
         document_urls={},
-        entities=RecognitionOutcomeEntities(),
         extracted_data={},  # Empty extracted data
     )
 

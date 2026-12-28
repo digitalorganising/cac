@@ -114,13 +114,20 @@ const EmployerDetails = ({
 
   return (
     <div className="flex flex-col gap-y-3">
-      <Link
-        href={employerFilterHref}
-        prefetch={false}
-        className={filterLinkClass}
-      >
-        {company.name}
-      </Link>
+      <div>
+        <Link
+          href={employerFilterHref}
+          prefetch={false}
+          className={filterLinkClass}
+        >
+          {company.name}
+        </Link>
+        {company.registeredName ? (
+          <div className="text-sm text-muted-foreground mt-1">
+            Registered as {company.registeredName}
+          </div>
+        ) : null}
+      </div>
       <div>
         {company.type === "identified" && company.number ? (
           <Link

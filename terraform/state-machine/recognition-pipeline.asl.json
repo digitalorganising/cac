@@ -103,7 +103,7 @@
             "QueryLanguage": "JSONata",
             "Arguments": {
               "FunctionName": "${company_disambiguator_lambda_arn}",
-              "Payload": "{% { 'name': $states.input.name, 'unions': $states.input.unions, 'application_date': $states.input.application_date, 'bargaining_unit': $states.input.bargaining_unit, 'locations': $states.input.locations, 'force': false } %}"
+              "Payload": "{% { 'name': $states.input.name, 'unions': $states.input.unions, 'application_date': $states.input.application_date, 'bargaining_unit': $states.input.bargaining_unit, 'locations': $states.input.locations, 'ref': $states.input.ref, 'force': false } %}"
             },
             "Output": {
               "ref": "{% $states.input.ref %}"

@@ -67,8 +67,8 @@ async def load_docs(opensearch_client, index_name, docs=[]):
         }
     elif index_name.startswith("access-indexed"):
         mapping = get_mapping_from_path("./index_mappings/access_indexed.json")
-    elif index_name.startswith("disambiguated-companies"):
-        mapping = get_mapping_from_path("./index_mappings/disambiguated_companies.json")
+    elif index_name.startswith("companies-"):
+        mapping = get_mapping_from_path("./index_mappings/companies.json")
     else:
         raise ValueError(f"Unknown index name: {index_name}")
     await ensure_index_mapping(opensearch_client, index_name, mapping)

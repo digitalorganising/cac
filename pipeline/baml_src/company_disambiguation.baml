@@ -50,6 +50,8 @@ function DisambiguateCompany(candidates: string, name: string, unions: string[],
         - Any other knowledge that you already hold about the company.
 
         If you know that the company is primarily not UK-based, it is still appropriate to use a UK subsidiary if this has relevant classifications etc.
+        Candidates with company_type "oversea-company" (numbers starting FC) are the UK establishments of overseas companies, and are valid answers when the employer is the overseas company itself.
+        Some candidates, such as overseas companies and LLPs, have no SIC codes; judge them on the other information.
         Do not use or consider company or charity numbers in any of your reasoning - you cannot reliably remember these.
 
         Name: {{ name }}
@@ -64,6 +66,7 @@ function DisambiguateCompany(candidates: string, name: string, unions: string[],
 
         You must NOT give an identified answer with a company that is not in the list of candidates.
         However, if you believe that a new search of Companies House with a different search term would show the correct company, you should suggest this.
+        The candidates came from a search for a cleaned version of the name, without any bracketed text or trading name. If the name contains one, it may be the better search term.
         
 
         {{ ctx.output_format }}

@@ -1,21 +1,20 @@
 #!/usr/bin/env -S uv run python
 """
-Reindex companies matching an Elasticsearch query.
+Disambiguate recognition outcomes' employers again.
 
-Searches the disambiguated-companies index with the given query, collects the
-original request (input) from each hit, and invokes the company-disambiguator
-Lambda to re-run disambiguation and update the index.
+Finds acceptance decisions in recognition-augmented[-suffix] and invokes the
+company-disambiguator Lambda on each with force, so it disambiguates afresh and
+re-links the decision, even one already linked. Then redrive the outcomes
+(passthrough) so the indexer picks up the new links.
 
 Usage:
-  uv run python scripts/reindex_companies.py '<query>'              # query_string query
-  uv run python scripts/reindex_companies.py '{"match":{"input.name":"Acme"}}'  # raw query JSON
-  uv run python scripts/reindex_companies.py --unidentified         # built-in unidentified query
-  uv run python scripts/reindex_companies.py --unidentified --clear-existing-disambiguation
-
+  uv run python scripts/reindex_companies.py '<query>'                    # query_string on the decisions
+  uv run python scripts/reindex_companies.py '{"match":{"outcome_title":"Acme"}}'
+  uv run python scripts/reindex_companies.py '{"term":{"company":"wincanton"}}'  # decisions linked to a record
+  uv run python scripts/reindex_companies.py '<query>' --dry-run           # list them only
 """
 
 import argparse
-import asyncio
 import json
 import sys
 
@@ -23,165 +22,87 @@ from botocore.config import Config
 from opensearchpy import helpers
 from tqdm import tqdm
 
-from common import get_boto_session, get_opensearch_config
+from common import get_boto_session, get_opensearch_config, index_name, parse_es_query
 
-BOTO_TIMEOUT = 900  # seconds
-
-from company_disambiguator.model import DisambiguateCompanyRequest, request_to_doc_id
+from pipeline.disambiguation_request import disambiguation_request
 from pipeline.services.opensearch_utils import create_client
 
-INDEX = "disambiguated-companies"
+BOTO_TIMEOUT = 900  # seconds
 DEFAULT_LAMBDA_NAME = "pipeline-company-disambiguator"
 
 
-def unidentified_query() -> dict:
-    """Query for companies already marked as unidentified."""
-    return {"query": {"term": {"disambiguated_company.type": "unidentified"}}}
-
-
-def parse_query(query_str: str) -> dict:
-    """Build ES search body from user query string."""
-    query_str = query_str.strip()
-    if query_str.startswith("{"):
-        try:
-            q = json.loads(query_str)
-            # Allow full query object or just the inner query
-            if "query" in q:
-                return q
-            return {"query": q}
-        except json.JSONDecodeError as e:
-            raise SystemExit(f"Invalid JSON query: {e}") from e
-    # Plain string: use query_string on useful fields
+def decisions_query(query: str) -> dict:
+    """Acceptance decisions matching the query."""
     return {
         "query": {
-            "query_string": {
-                "query": query_str,
-                "fields": ["input.name"],
-                "default_operator": "AND",
+            "bool": {
+                "must": [parse_es_query(query)["query"]],
+                "filter": [{"term": {"document_type": "acceptance_decision"}}],
             }
         }
     }
-
-
-def extract_requests(sources):
-    """Parse DisambiguateCompanyRequest from each hit's input field."""
-    requests = []
-    for src in sources:
-        inp = src.get("input")
-        if not inp:
-            continue
-        try:
-            requests.append(DisambiguateCompanyRequest.model_validate(inp))
-        except Exception as e:
-            print(f"Warning: skip invalid input {inp}: {e}", file=sys.stderr)
-    return requests
-
-
-async def clear_existing_disambiguation(client, requests):
-    """Delete stored disambiguation fields for the selected request IDs."""
-
-    async def clear_actions():
-        for req in requests:
-            yield {
-                "_op_type": "update",
-                "_index": INDEX,
-                "_id": request_to_doc_id(req),
-                "script": {
-                    "lang": "painless",
-                    "source": """
-if (ctx._source.containsKey('disambiguated_company')) {
-  ctx._source.remove('disambiguated_company');
-}
-""",
-                },
-            }
-
-    async for ok, result in helpers.async_streaming_bulk(
-        client, clear_actions(), index=INDEX, raise_on_error=False
-    ):
-        if not ok:
-            print(f"Warning: failed to clear doc: {result}", file=sys.stderr)
-    await client.indices.refresh(index=INDEX)
 
 
 def invoke_lambda_sync(session, function_name: str, event: dict) -> dict:
     """Synchronously invoke the company-disambiguator Lambda."""
     config = Config(connect_timeout=BOTO_TIMEOUT, read_timeout=BOTO_TIMEOUT)
     lambda_client = session.client("lambda", config=config)
-    payload = json.dumps(event)
     response = lambda_client.invoke(
         FunctionName=function_name,
         InvocationType="RequestResponse",
-        Payload=payload,
+        Payload=json.dumps(event),
     )
-    payload_out = response["Payload"].read().decode()
-    result = json.loads(payload_out)
-    if "errorMessage" in result:
+    result = json.loads(response["Payload"].read().decode())
+    if isinstance(result, dict) and "errorMessage" in result:
         raise RuntimeError(result.get("errorMessage"), result.get("stackTrace"))
     return result
 
 
-async def main():
-    parser = argparse.ArgumentParser(
-        description="Reindex companies by running an ES query and invoking the company-disambiguator Lambda."
-    )
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.strip().split("\n\n")[0])
     parser.add_argument(
-        "query",
-        nargs="?",
-        help='ES query: either a query_string (plain text) or JSON, e.g. {"match":{"input.name":"Acme"}}',
+        "query", help="Query on the decisions: query_string text or JSON"
     )
+    parser.add_argument("--suffix", default="1012", help="Index suffix (default 1012)")
     parser.add_argument(
-        "--unidentified",
-        action="store_true",
-        help="Use a built-in query for disambiguated_company.type=unidentified",
-    )
-    parser.add_argument(
-        "--clear-existing-disambiguation",
-        action="store_true",
-        help="Before reindexing, remove existing disambiguation fields from matched docs",
+        "--dry-run", action="store_true", help="List the decisions without invoking"
     )
     args = parser.parse_args()
-    if not args.unidentified and not args.query:
-        parser.error("query is required unless --unidentified is provided")
 
     session = get_boto_session(role_session_name="reindex-companies")
     endpoint, auth = get_opensearch_config(session)
-    client = create_client(
-        cluster_host=endpoint,
-        auth=auth,
-        async_client=True,
+    client = create_client(endpoint, auth, async_client=False)
+    augmented_index = index_name("recognition-augmented", args.suffix)
+
+    body = decisions_query(args.query)
+    print(f"Query: {json.dumps(body)}", file=sys.stderr)
+    events = []
+    for hit in helpers.scan(client, index=augmented_index, query=body, size=500):
+        request = disambiguation_request(hit["_source"])
+        if request is None:
+            print(f"Skipping {hit['_id']}: no extracted data", file=sys.stderr)
+            continue
+        events.append(
+            {
+                **request.model_dump(mode="json"),
+                "ref": {"_id": hit["_id"], "_index": augmented_index},
+                "force": True,
+            }
+        )
+    print(f"Found {len(events)} decisions", file=sys.stderr)
+    if args.dry_run:
+        for event in events:
+            print(f"{event['ref']['_id']}: {event['name']}")
+        return
+
+    for event in tqdm(events, desc="Disambiguating", unit="decision", file=sys.stderr):
+        result = invoke_lambda_sync(session, DEFAULT_LAMBDA_NAME, event)
+        tqdm.write(f"{event['ref']['_id']} → {result['company']}", file=sys.stderr)
+    print(
+        "Done. Redrive these outcomes (passthrough) so the indexer picks up the links.",
+        file=sys.stderr,
     )
-
-    try:
-        body = unidentified_query() if args.unidentified else parse_query(args.query)
-        print(f"Query: {json.dumps(body, indent=2)}", file=sys.stderr)
-        sources = []
-        async for doc in helpers.async_scan(client, index=INDEX, query=body, size=500):
-            sources.append(doc.get("_source", {}))
-        requests = extract_requests(sources)
-        print(f"Found {len(requests)} companies to reindex", file=sys.stderr)
-        if not requests:
-            return
-        if args.clear_existing_disambiguation:
-            print(
-                "Clearing existing disambiguation fields before reindex...",
-                file=sys.stderr,
-            )
-            await clear_existing_disambiguation(client, requests)
-
-        for req in tqdm(
-            requests,
-            desc="Reindexing",
-            unit="company",
-            file=sys.stderr,
-        ):
-            event = {**req.model_dump(mode="json"), "force": True}
-            result = invoke_lambda_sync(session, DEFAULT_LAMBDA_NAME, event)
-            tqdm.write(json.dumps(result, indent=2), file=sys.stderr)
-        print("Done.", file=sys.stderr)
-    finally:
-        await client.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

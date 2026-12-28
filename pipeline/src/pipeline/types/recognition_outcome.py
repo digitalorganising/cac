@@ -9,7 +9,7 @@ from typing import get_args, Optional, Union, Self
 
 from .documents import DocumentType
 from .decisions import DecisionAugmented
-from company_disambiguator.model import DisambiguatedCompany
+from company_disambiguator.records import CompanyRecord
 
 ExtractedData = Union[
     tuple(
@@ -19,10 +19,6 @@ ExtractedData = Union[
 ]
 
 
-class RecognitionOutcomeEntities(BaseModel):
-    company: Optional[DisambiguatedCompany] = None
-
-
 class RecognitionOutcome(BaseModel):
     id: str
     last_updated: datetime
@@ -30,7 +26,8 @@ class RecognitionOutcome(BaseModel):
     outcome_title: str
     documents: dict[DocumentType, Optional[str]]
     document_urls: dict[DocumentType, Optional[str]]
-    entities: RecognitionOutcomeEntities
+    # The employer's record, from the acceptance decision's link
+    company: Optional[CompanyRecord] = None
     extracted_data: dict[
         DocumentType, ExtractedData
     ]  # Not fully typesafe but doesn't really matter
