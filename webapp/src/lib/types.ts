@@ -59,9 +59,15 @@ export type RecognitionState = LabelledValue<
   (typeof recognitionStates)[number]
 >;
 
+/** The employer as named in an outcome's title; `id` is its slug, when identified. */
+export type Employer = {
+  id: string | null;
+  name: string;
+};
+
 export type Parties = {
   unions: string[];
-  employer: string;
+  employer: Employer;
 };
 
 type OutcomeBargainingUnit = {
@@ -117,15 +123,14 @@ export type RecognitionCompanySic = {
   section: string;
 };
 
-export type RecognitionCompany = {
-  type: "identified" | "unidentified";
-  /** The employer as named in this outcome's title. */
-  name: string;
+/** A recognition outcome's employer, with its company record (all null without one). */
+export type RecognitionEmployer = Employer & {
+  type: "identified" | "unidentified" | null;
   /** Companies House name, only where it really differs from `name` (a trading or
    * former name, not just "Ltd" written as "LIMITED"). */
-  registeredName?: string | null;
-  number?: string | null;
-  subtype?: CompanySubtype | null;
+  registeredName: string | null;
+  number: string | null;
+  subtype: CompanySubtype | null;
   sics: RecognitionCompanySic[];
 };
 
@@ -135,7 +140,7 @@ export type RecognitionOutcome = {
   cacUrl: string;
   lastUpdated: string;
   state: RecognitionState;
-  parties: Parties;
+  parties: { unions: string[]; employer: RecognitionEmployer };
   bargainingUnit?: OutcomeBargainingUnit;
   ballot?: RecognitionBallot;
   events: RecognitionEvent[];
@@ -144,7 +149,6 @@ export type RecognitionOutcome = {
     overall: RecognitionDuration;
     acceptance: RecognitionDuration;
   };
-  company?: RecognitionCompany;
 };
 
 /**

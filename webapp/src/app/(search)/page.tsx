@@ -85,6 +85,7 @@ async function HomeResults({
       query: options.query,
       "parties.unions": options["parties.unions"],
       "parties.employer": options["parties.employer"],
+      "parties.employer.name": options["parties.employer.name"],
       reference: options.reference,
     },
     params.debug,

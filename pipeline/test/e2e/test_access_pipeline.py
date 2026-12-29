@@ -60,7 +60,7 @@ async def test_augmenter_then_indexer(opensearch_client):
         doc = (await opensearch_client.get(index=indexed, id="FTA/01/2026"))["_source"]
         assert doc["display"]["keyDates"]["applicationReceived"] == "2026-11-23"
         assert doc["display"]["events"][0]["type"]["value"] == "application_received"
-        assert doc["filter"]["parties.employer"] == "Example Care Ltd"
+        assert doc["filter"]["parties.employer.name"] == "Example Care Ltd"
 
 
 async def test_full_text_finds_employer(opensearch_client):

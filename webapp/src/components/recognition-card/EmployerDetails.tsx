@@ -6,11 +6,10 @@ import {
   getEntityTypeLabel,
 } from "@/lib/company";
 import type { RecognitionHrefs } from "@/lib/outcome-hrefs";
-import { RecognitionCompanySic, RecognitionOutcome } from "@/lib/types";
+import { RecognitionCompanySic, RecognitionEmployer } from "@/lib/types";
 
 type Props = {
-  employer: RecognitionOutcome["parties"]["employer"];
-  company?: RecognitionOutcome["company"];
+  employer: RecognitionEmployer;
   /** The current search filtered to this employer. */
   employerHref: string;
   recognitionFilter: RecognitionHrefs["recognitionFilter"];
@@ -63,7 +62,7 @@ const NatureOfBusiness = ({
       {sections.map(([section, entries]) => (
         <li key={section}>
           <Link
-            href={recognitionFilter("company.sics.section", section)}
+            href={recognitionFilter("parties.employer.sics.section", section)}
             prefetch={false}
             className={sectionLinkClass}
           >
@@ -73,7 +72,10 @@ const NatureOfBusiness = ({
             {entries.map((sic) => (
               <li key={sic.code} className={descriptionItemClass}>
                 <Link
-                  href={recognitionFilter("company.sics.code", sic.code)}
+                  href={recognitionFilter(
+                    "parties.employer.sics.code",
+                    sic.code,
+                  )}
                   prefetch={false}
                   className={hoverFilterLinkClass}
                   data-sic-code={sic.code}
@@ -91,25 +93,24 @@ const NatureOfBusiness = ({
 
 const EmployerDetails = ({
   employer,
-  company,
   employerHref: employerFilterHref,
   recognitionFilter,
 }: Props) => {
-  if (!company) {
+  if (!employer.type) {
     return (
       <Link
         href={employerFilterHref}
         prefetch={false}
         className={filterLinkClass}
       >
-        {employer}
+        {employer.name}
       </Link>
     );
   }
 
-  const companyTypeHref = recognitionFilter(
-    "company.type",
-    getCompanyTypeFilterValue(company),
+  const employerTypeHref = recognitionFilter(
+    "parties.employer.type",
+    getCompanyTypeFilterValue(employer),
   );
 
   return (
@@ -120,43 +121,43 @@ const EmployerDetails = ({
           prefetch={false}
           className={filterLinkClass}
         >
-          {company.name}
+          {employer.name}
         </Link>
-        {company.registeredName ? (
+        {employer.registeredName ? (
           <div className="text-sm text-muted-foreground mt-1">
-            Registered as {company.registeredName}
+            Registered as {employer.registeredName}
           </div>
         ) : null}
       </div>
       <div>
-        {company.type === "identified" && company.number ? (
+        {employer.type === "identified" && employer.number ? (
           <Link
-            href={companiesHouseUrl(company.number)}
+            href={companiesHouseUrl(employer.number)}
             target="_blank"
             className={`${typeBadgeLinkClass} inline-flex items-center gap-x-1`}
-            aria-label={`View ${company.name} on Companies House`}
+            aria-label={`View ${employer.name} on Companies House`}
           >
             Companies House
             <ExternalLinkIcon className="size-3" />
           </Link>
         ) : (
           <Link
-            href={companyTypeHref}
+            href={employerTypeHref}
             prefetch={false}
             className={typeBadgeLinkClass}
           >
-            {getEntityTypeLabel(company)}
+            {getEntityTypeLabel(employer)}
           </Link>
         )}
       </div>
-      {company.sics.length > 0 ? (
+      {employer.sics.length > 0 ? (
         <div className="xs:rounded-md xs:border xs:border-slate-200">
           <div className="xs:px-3 xs:pt-2.5 xs:pb-1 text-md font-semibold">
             Nature of business
           </div>
           <div className="xs:px-3 xs:pb-3 xs:pt-1 text-sm">
             <NatureOfBusiness
-              sics={company.sics}
+              sics={employer.sics}
               recognitionFilter={recognitionFilter}
             />
           </div>

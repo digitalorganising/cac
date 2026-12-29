@@ -13,7 +13,13 @@ import {
 
 export type GetOutcomesOptions = PaginationOptions &
   QueryOptions &
-  Pick<FilterOptions, "parties.unions" | "parties.employer" | "reference"> & {
+  Pick<
+    FilterOptions,
+    | "parties.unions"
+    | "parties.employer"
+    | "parties.employer.name"
+    | "reference"
+  > & {
     sortKey?: OutcomesSortKey;
     sortOrder?: SortOrder;
   };
@@ -60,6 +66,7 @@ export const outcomesParamsToOptions = (
     query: params.query ?? undefined,
     "parties.unions": params["parties.unions"],
     "parties.employer": params["parties.employer"],
+    "parties.employer.name": params["parties.employer.name"],
     reference: params.reference ? [params.reference] : undefined,
     sortKey,
     sortOrder,

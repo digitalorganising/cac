@@ -1,5 +1,5 @@
 from company_disambiguator.records import CompanyRecord
-from pipeline.transforms import get_company
+from pipeline.transforms import get_employer
 
 GO_WEST = CompanyRecord.model_validate(
     {
@@ -28,10 +28,11 @@ ACADEMY = CompanyRecord.model_validate(
 )
 
 
-def test_identified_company_display():
-    assert get_company(GO_WEST, "Norfolk Green") == {
-        "type": "identified",
+def test_identified_employer_display():
+    assert get_employer("Norfolk Green", GO_WEST) == {
+        "id": "go-west-travel",
         "name": "Norfolk Green",
+        "type": "identified",
         "number": "03117358",
         "registeredName": "GO WEST TRAVEL LIMITED",
         "subtype": None,
@@ -47,15 +48,16 @@ def test_identified_company_display():
 
 def test_registered_name_only_when_it_differs_from_the_title_name():
     # Only written differently: the webapp shows nothing extra
-    assert get_company(GO_WEST, "Go West Travel Ltd")["registeredName"] is None
+    assert get_employer("Go West Travel Ltd", GO_WEST)["registeredName"] is None
 
 
-def test_unidentified_company_display_writes_every_key():
+def test_unidentified_employer_display_writes_every_key():
     # Partial updates keep keys left out, so a company that was identified before
-    # would otherwise keep its number
-    assert get_company(ACADEMY, "British Academy") == {
-        "type": "unidentified",
+    # would otherwise keep its number. No id: the webapp filters it by name.
+    assert get_employer("British Academy", ACADEMY) == {
+        "id": None,
         "name": "British Academy",
+        "type": "unidentified",
         "number": None,
         "registeredName": None,
         "subtype": "Charity",

@@ -81,9 +81,9 @@ export const recognitionCoreMultiSelectFacetNames = [
   "events.type",
 ] as const;
 export const recognitionCompanyMultiSelectFacetNames = [
-  "company.type",
-  "company.sics.section",
-  "company.sics.code",
+  "parties.employer.type",
+  "parties.employer.sics.section",
+  "parties.employer.sics.code",
 ] as const;
 export const recognitionMultiSelectFacetNames = [
   ...recognitionCoreMultiSelectFacetNames,
@@ -130,9 +130,9 @@ export const getRecognitionFacets = async (
       ...facetAgg("parties.unions", filters),
       ...facetAgg("state", filters),
       ...facetAgg("events.type", filters),
-      ...facetAgg("company.type", filters),
-      ...facetAgg("company.sics.section", filters),
-      ...facetAgg("company.sics.code", filters),
+      ...facetAgg("parties.employer.type", filters),
+      ...facetAgg("parties.employer.sics.section", filters),
+      ...facetAgg("parties.employer.sics.code", filters),
       ...histogramAgg("bargainingUnit.size", filters, {
         // These are magic numbers that make the histogram look nice
         min: 0,

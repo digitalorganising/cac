@@ -1,8 +1,12 @@
 {
   "dynamic": "strict",
   "properties": {
-    "id": { "type": "keyword" },
-    "full_text": { "type": "text" },
+    "id": {
+      "type": "keyword"
+    },
+    "full_text": {
+      "type": "text"
+    },
     "documents": {
       "properties": {
         "application_received": {
@@ -12,35 +16,61 @@
         }
       }
     },
-    "display": { "type": "object", "enabled": false },
+    "display": {
+      "type": "object",
+      "enabled": false
+    },
     "filter": {
       "properties": {
-        "lastUpdated": { "type": "date" },
-        "reference": { "type": "keyword" },
+        "lastUpdated": {
+          "type": "date"
+        },
+        "reference": {
+          "type": "keyword"
+        },
         "parties": {
           "properties": {
             "unions": {
               "type": "text",
               "copy_to": "full_text",
-              "fields": { "keyword": { "type": "keyword" } }
+              "fields": {
+                "keyword": {
+                  "type": "keyword"
+                }
+              }
             },
             "employer": {
-              "type": "text",
-              "copy_to": "full_text",
-              "fields": { "keyword": { "type": "keyword" } }
+              "properties": {
+                "name": {
+                  "type": "text",
+                  "copy_to": "full_text"
+                }
+              }
             }
           }
         },
-        "keyDates.applicationReceived": { "type": "date" },
-        "keyDates.lastEvent": { "type": "date" },
-        "events.type": { "type": "keyword" },
-        "events.date": { "type": "date" }
+        "keyDates.applicationReceived": {
+          "type": "date"
+        },
+        "keyDates.lastEvent": {
+          "type": "date"
+        },
+        "events.type": {
+          "type": "keyword"
+        },
+        "events.date": {
+          "type": "date"
+        }
       }
     },
     "facet": {
       "properties": {
-        "parties.unions": { "type": "keyword" },
-        "events.type": { "type": "keyword" }
+        "parties.unions": {
+          "type": "keyword"
+        },
+        "events.type": {
+          "type": "keyword"
+        }
       }
     }
   }

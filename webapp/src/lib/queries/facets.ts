@@ -113,7 +113,7 @@ export const getFacetProps = (
 };
 
 const labelFacetBucket = (name: string, bucket: Bucket): Bucket => {
-  if (name === "company.type" && typeof bucket.value === "string") {
+  if (name === "parties.employer.type" && typeof bucket.value === "string") {
     return { ...bucket, label: getCompanyTypeLabel(bucket.value) };
   }
   return bucket;

@@ -76,6 +76,7 @@ const sharedParsers = {
   page: parseAsPage.withDefault(1),
   "parties.unions": parseAsUniqueArrayOf(parseAsString),
   "parties.employer": parseAsUniqueArrayOf(parseAsString),
+  "parties.employer.name": parseAsUniqueArrayOf(parseAsString),
   reference: parseAsString,
   debug: parseAsBoolean.withDefault(false),
 };
@@ -88,6 +89,7 @@ export const recognitionSearchParamsParser = {
   ).withDefault("relevance-desc"),
   "parties.unions": sharedParsers["parties.unions"],
   "parties.employer": sharedParsers["parties.employer"],
+  "parties.employer.name": sharedParsers["parties.employer.name"],
   reference: sharedParsers.reference,
   state: parseAsUniqueArrayOf(parseAsStringLiteral(recognitionStates)),
   "bargainingUnit.size.from": parseAsInteger,
@@ -97,9 +99,9 @@ export const recognitionSearchParamsParser = {
   "events.type": parseAsUniqueArrayOf(
     parseAsStringLiteral(recognitionEventTypes),
   ),
-  "company.type": parseAsUniqueArrayOf(parseAsString),
-  "company.sics.section": parseAsUniqueArrayOf(parseAsString),
-  "company.sics.code": parseAsUniqueArrayOf(parseAsString),
+  "parties.employer.type": parseAsUniqueArrayOf(parseAsString),
+  "parties.employer.sics.section": parseAsUniqueArrayOf(parseAsString),
+  "parties.employer.sics.code": parseAsUniqueArrayOf(parseAsString),
   "events.date.from": parseAsIsoDate,
   "events.date.to": parseAsIsoDate,
   debug: sharedParsers.debug,
@@ -140,6 +142,7 @@ export const accessSearchParamsParser = {
   ),
   "parties.unions": sharedParsers["parties.unions"],
   "parties.employer": sharedParsers["parties.employer"],
+  "parties.employer.name": sharedParsers["parties.employer.name"],
   reference: sharedParsers.reference,
   debug: sharedParsers.debug,
 };
@@ -171,6 +174,7 @@ export const outcomesSearchParamsParser = {
   ),
   "parties.unions": sharedParsers["parties.unions"],
   "parties.employer": sharedParsers["parties.employer"],
+  "parties.employer.name": sharedParsers["parties.employer.name"],
   reference: sharedParsers.reference,
   debug: sharedParsers.debug,
 };

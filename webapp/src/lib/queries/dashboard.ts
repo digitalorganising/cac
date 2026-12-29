@@ -348,7 +348,7 @@ const createTopIndustrialSectionsRequest = () => ({
   aggs: {
     sections: {
       terms: {
-        field: "facet.company.sics.section",
+        field: "facet.parties.employer.sics.section",
         size: 10,
         order: { _count: "desc" },
       },

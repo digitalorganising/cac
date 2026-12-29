@@ -168,15 +168,25 @@ async def test_indexer(opensearch_client):
         assert "display" in merged_outcome["_source"]
         assert "display" in withdrawn_outcome["_source"]
 
-        assert "company" in merged_outcome["_source"]["display"]
-        company = merged_outcome["_source"]["display"]["company"]
-        assert company is not None
-        assert company["name"] == "Abbey Healthcare"
-        assert company["registeredName"] == "ABBEY HEALTHCARE (FARNWORTH) LIMITED"
-        assert company["number"] == "05156742"
-        assert len(company["sics"]) == 1
-        assert company["sics"][0]["code"] == "87100"
-        assert withdrawn_outcome["_source"]["display"]["company"] is None
+        employer = merged_outcome["_source"]["display"]["parties"]["employer"]
+        assert employer["id"] == "abbey-healthcare"
+        assert employer["name"] == "Abbey Healthcare"
+        assert employer["registeredName"] == "ABBEY HEALTHCARE (FARNWORTH) LIMITED"
+        assert employer["number"] == "05156742"
+        assert len(employer["sics"]) == 1
+        assert employer["sics"][0]["code"] == "87100"
+        withdrawn_employer = withdrawn_outcome["_source"]["display"]["parties"][
+            "employer"
+        ]
+        assert withdrawn_employer == {
+            "id": None,
+            "name": "test employer",
+            "type": None,
+            "number": None,
+            "registeredName": None,
+            "subtype": None,
+            "sics": [],
+        }
 
         withdrawn_date = next(
             e

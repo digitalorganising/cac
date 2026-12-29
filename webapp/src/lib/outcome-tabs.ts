@@ -27,6 +27,7 @@ export const sharedParamKeys = [
   "query",
   "parties.unions",
   "parties.employer",
+  "parties.employer.name",
   "reference",
 ] as const;
 

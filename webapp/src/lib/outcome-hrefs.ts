@@ -11,11 +11,14 @@ import {
 
 // Cards get their links from the page showing them, so a card links within its tab.
 
-export type SharedFilterKey = "parties.unions" | "parties.employer";
+export type SharedFilterKey =
+  | "parties.unions"
+  | "parties.employer"
+  | "parties.employer.name";
 export type RecognitionFilterKey =
-  | "company.type"
-  | "company.sics.section"
-  | "company.sics.code";
+  | "parties.employer.type"
+  | "parties.employer.sics.section"
+  | "parties.employer.sics.code";
 
 export type OutcomeHrefs = {
   /** The tab filtered to just this outcome. */
