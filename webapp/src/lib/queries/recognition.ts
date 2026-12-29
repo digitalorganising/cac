@@ -16,7 +16,14 @@ import {
   recognitionIndex,
   searchOutcomes,
 } from "./common";
-import { Bucket, facetAgg, histogramAgg, normalizeBuckets } from "./facets";
+import {
+  Bucket,
+  employerLabelsAgg,
+  employerLabelsOf,
+  facetAgg,
+  histogramAgg,
+  normalizeBuckets,
+} from "./facets";
 
 export type GetRecognitionOutcomesOptions = PaginationOptions & {
   sortKey?: RecognitionSortKey;
@@ -96,7 +103,10 @@ export type RecognitionHistogramFacet =
   (typeof recognitionHistogramFacetNames)[number];
 
 export type RecognitionFacets = {
-  multiSelect: Record<RecognitionMultiSelectFacet, Bucket[]>;
+  multiSelect: Record<
+    RecognitionMultiSelectFacet | "parties.employer",
+    Bucket[]
+  >;
   histogram: Record<RecognitionHistogramFacet, Bucket[]>;
   /** Each tab's count for this search, from the same request. */
   counts: OutcomeCounts;
@@ -126,20 +136,23 @@ export const getRecognitionFacets = async (
         should: getQuery(options),
       },
     },
-    aggs: byKindAgg(filters, {
-      ...facetAgg("parties.unions", filters),
-      ...facetAgg("state", filters),
-      ...facetAgg("events.type", filters),
-      ...facetAgg("parties.employer.type", filters),
-      ...facetAgg("parties.employer.sics.section", filters),
-      ...facetAgg("parties.employer.sics.code", filters),
-      ...histogramAgg("bargainingUnit.size", filters, {
-        // These are magic numbers that make the histogram look nice
-        min: 0,
-        max: 250,
-        interval: 5,
+    aggs: {
+      ...employerLabelsAgg(options["parties.employer"]),
+      ...byKindAgg(filters, {
+        ...facetAgg("parties.unions", filters),
+        ...facetAgg("state", filters),
+        ...facetAgg("events.type", filters),
+        ...facetAgg("parties.employer.type", filters),
+        ...facetAgg("parties.employer.sics.section", filters),
+        ...facetAgg("parties.employer.sics.code", filters),
+        ...histogramAgg("bargainingUnit.size", filters, {
+          // These are magic numbers that make the histogram look nice
+          min: 0,
+          max: 250,
+          interval: 5,
+        }),
       }),
-    }),
+    },
   };
   if (debug) {
     console.log("Request body (facets):", body);
@@ -156,7 +169,10 @@ export const getRecognitionFacets = async (
     ...recognitionHistogramFacetNames,
   ]);
   return {
-    multiSelect: pick(bucketedFacets, recognitionMultiSelectFacetNames),
+    multiSelect: {
+      ...pick(bucketedFacets, recognitionMultiSelectFacetNames),
+      ...employerLabelsOf(response.body.aggregations),
+    },
     histogram: pick(bucketedFacets, recognitionHistogramFacetNames),
     counts,
   };

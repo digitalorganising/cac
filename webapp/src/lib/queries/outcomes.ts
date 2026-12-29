@@ -7,6 +7,7 @@ import type { AccessOutcome, Outcome, RecognitionOutcome } from "../types";
 import {
   type AccessFacets,
   type AccessFilterOptions,
+  type AccessMultiSelectFacet,
   accessMultiSelectFacetNames,
 } from "./access";
 import { getClient } from "./client";
@@ -19,7 +20,13 @@ import {
   kindBucketsOf,
   searchOutcomeHits,
 } from "./common";
-import { facetAgg, normalizeBuckets } from "./facets";
+import {
+  Bucket,
+  employerLabelsAgg,
+  employerLabelsOf,
+  facetAgg,
+  normalizeBuckets,
+} from "./facets";
 
 // Both kinds in one search: only fields present in both indexed mappings. The same
 // fields as the recognition tab's sorts, so both tabs list recognition outcomes alike.
@@ -87,6 +94,7 @@ export const getOutcomesFacets = async (
     query: { bool: { should: getQuery(options) } },
     aggs: Object.assign(
       byKindAgg(filters),
+      employerLabelsAgg(options["parties.employer"]),
       ...accessMultiSelectFacetNames.map((name) => facetAgg(name, filters)),
     ),
   };
@@ -99,9 +107,12 @@ export const getOutcomesFacets = async (
     accessMultiSelectFacetNames,
   );
   return {
-    multiSelect: Object.fromEntries(
-      accessMultiSelectFacetNames.map((name) => [name, buckets[name] ?? []]),
-    ) as AccessFacets["multiSelect"],
+    multiSelect: {
+      ...(Object.fromEntries(
+        accessMultiSelectFacetNames.map((name) => [name, buckets[name] ?? []]),
+      ) as Record<AccessMultiSelectFacet, Bucket[]>),
+      ...employerLabelsOf(response.body.aggregations),
+    },
     counts: kindBucketsOf(response.body.aggregations).counts,
   };
 };

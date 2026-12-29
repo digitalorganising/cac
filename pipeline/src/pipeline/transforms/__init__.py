@@ -348,6 +348,12 @@ def transform_for_index(outcome: RecognitionOutcome):
                 "state": json_state,
                 "parties.unions": parties["unions"],
                 "events.type": [e["type"] for e in events_json],
+                # Names applied id filters (with the most common title name)
+                "parties.employer.id": (
+                    {"value": employer["id"], "label": employer["name"]}
+                    if employer["id"]
+                    else None
+                ),
                 "parties.employer.type": employer_type,
                 "parties.employer.sics.section": sic_sections,
                 "parties.employer.sics.code": [

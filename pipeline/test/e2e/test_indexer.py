@@ -170,6 +170,9 @@ async def test_indexer(opensearch_client):
 
         employer = merged_outcome["_source"]["display"]["parties"]["employer"]
         assert employer["id"] == "abbey-healthcare"
+        assert merged_outcome["_source"]["facet"]["parties.employer.id"] == (
+            '{"value":"abbey-healthcare","label":"Abbey Healthcare"}'
+        )
         assert employer["name"] == "Abbey Healthcare"
         assert employer["registeredName"] == "ABBEY HEALTHCARE (FARNWORTH) LIMITED"
         assert employer["number"] == "05156742"

@@ -218,6 +218,9 @@
         },
         "parties.employer.sics.code": {
           "type": "keyword"
+        },
+        "parties.employer.id": {
+          "type": "keyword"
         }
       }
     }
