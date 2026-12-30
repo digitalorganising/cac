@@ -104,11 +104,14 @@ export type RecognitionFacets = {
 
 export type GetRecognitionFacetsOptions = QueryOptions & FilterOptions;
 
-const pick = <T extends object, const K extends keyof T>(
-  obj: T,
-  keys: readonly K[],
-): Pick<T, K> =>
-  Object.fromEntries(keys.map((key) => [key, obj[key]])) as Pick<T, K>;
+// A search matching no recognition outcomes has no recognition bucket, so no facets
+const bucketsFor = <const K extends string>(
+  buckets: Record<string, Bucket[]>,
+  names: readonly K[],
+): Record<K, Bucket[]> =>
+  Object.fromEntries(
+    names.map((name) => [name, buckets[name] ?? []]),
+  ) as Record<K, Bucket[]>;
 
 export const getRecognitionFacets = async (
   options: GetRecognitionFacetsOptions,
@@ -156,8 +159,8 @@ export const getRecognitionFacets = async (
     ...recognitionHistogramFacetNames,
   ]);
   return {
-    multiSelect: pick(bucketedFacets, recognitionMultiSelectFacetNames),
-    histogram: pick(bucketedFacets, recognitionHistogramFacetNames),
+    multiSelect: bucketsFor(bucketedFacets, recognitionMultiSelectFacetNames),
+    histogram: bucketsFor(bucketedFacets, recognitionHistogramFacetNames),
     counts,
   };
 };
