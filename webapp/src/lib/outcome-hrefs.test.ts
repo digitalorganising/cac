@@ -7,12 +7,13 @@ test("cards on All link within All, recognition-only filters go to /recognition"
     sort: "lastEvent-desc",
     "parties.unions": [],
     "parties.employer": [],
+    "parties.employer.name": [],
     reference: null,
     debug: false,
   });
   expect(hrefs.filter("parties.unions", "GMB")).toMatch(/^\/\?/);
   expect(hrefs.filter("parties.unions", "GMB")).toContain("parties.unions=GMB");
-  expect(hrefs.recognitionFilter("company.sics.section", "C")).toBe(
-    "/recognition?query=x&company.sics.section=C",
+  expect(hrefs.recognitionFilter("parties.employer.sics.section", "C")).toBe(
+    "/recognition?query=x&parties.employer.sics.section=C",
   );
 });

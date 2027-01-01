@@ -9,6 +9,7 @@ import {
 } from "@/components/outcome-card/OutcomeCard";
 import BallotResults from "@/components/recognition-card/BallotResults";
 import EmployerDetails from "@/components/recognition-card/EmployerDetails";
+import { employerFilter } from "@/lib/company";
 import { formatDuration } from "@/lib/duration";
 import type { RecognitionHrefs } from "@/lib/outcome-hrefs";
 import { OutcomeType, RecognitionOutcome } from "@/lib/types";
@@ -100,10 +101,8 @@ const RecognitionDetails = ({
       <dd>
         <EmployerDetails
           employer={outcome.parties.employer}
-          company={outcome.company}
           employerHref={hrefs.filter(
-            "parties.employer",
-            outcome.parties.employer,
+            ...employerFilter(outcome.parties.employer),
           )}
           recognitionFilter={hrefs.recognitionFilter}
         />

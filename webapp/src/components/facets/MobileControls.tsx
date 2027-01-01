@@ -1,5 +1,6 @@
 import {
   RecognitionFacets,
+  type RecognitionMultiSelectFacet,
   recognitionCompanyMultiSelectFacetNames,
   recognitionCoreMultiSelectFacetNames,
 } from "@/lib/queries/recognition";
@@ -16,9 +17,7 @@ export default async function MobileControls({
   facetsPromise: Promise<RecognitionFacets>;
 }) {
   const facets = await facetsPromise;
-  const renderMultiSelect = (
-    names: readonly (keyof RecognitionFacets["multiSelect"])[],
-  ) =>
+  const renderMultiSelect = (names: readonly RecognitionMultiSelectFacet[]) =>
     names.map((name) => (
       <MultiSelectMobile
         key={name}

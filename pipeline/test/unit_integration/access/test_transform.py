@@ -31,7 +31,10 @@ def test_transform_display():
     display = transform_for_index(outcome(RECEIVED))["display"]
     assert display["parties"] == {
         "unions": ["UNISON"],
-        "employer": "Caremark (Hull, East Riding, York and Selby)",
+        "employer": {
+            "id": None,
+            "name": "Caremark (Hull, East Riding, York and Selby)",
+        },
     }
     assert display["keyDates"] == {
         "applicationReceived": "2026-11-23",

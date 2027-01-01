@@ -19,7 +19,12 @@ import {
   kindBucketsOf,
   searchOutcomeHits,
 } from "./common";
-import { facetAgg, normalizeBuckets } from "./facets";
+import {
+  employerLabelsAgg,
+  employerLabelsOf,
+  facetAgg,
+  normalizeBuckets,
+} from "./facets";
 
 // Both kinds in one search: only fields present in both indexed mappings. The same
 // fields as the recognition tab's sorts, so both tabs list recognition outcomes alike.
@@ -87,6 +92,7 @@ export const getOutcomesFacets = async (
     query: { bool: { should: getQuery(options) } },
     aggs: Object.assign(
       byKindAgg(filters),
+      employerLabelsAgg(options["parties.employer"]),
       ...accessMultiSelectFacetNames.map((name) => facetAgg(name, filters)),
     ),
   };
@@ -95,10 +101,13 @@ export const getOutcomesFacets = async (
   }
   const response = await client.search({ index: bothIndices, body });
   return {
-    multiSelect: normalizeBuckets(
-      response.body.aggregations,
-      accessMultiSelectFacetNames,
-    ),
+    multiSelect: {
+      ...normalizeBuckets(
+        response.body.aggregations,
+        accessMultiSelectFacetNames,
+      ),
+      ...employerLabelsOf(response.body.aggregations),
+    },
     counts: kindBucketsOf(response.body.aggregations).counts,
   };
 };

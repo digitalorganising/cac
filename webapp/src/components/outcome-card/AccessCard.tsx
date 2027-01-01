@@ -1,4 +1,5 @@
 import { getAccessState } from "@/lib/access";
+import { employerFilter } from "@/lib/company";
 import type { OutcomeHrefs } from "@/lib/outcome-hrefs";
 import { AccessOutcome, OutcomeType } from "@/lib/types";
 import {
@@ -52,9 +53,9 @@ export default function AccessCard({
           <dt>Employer</dt>
           <dd>
             <FilterLink
-              href={hrefs.filter("parties.employer", outcome.parties.employer)}
+              href={hrefs.filter(...employerFilter(outcome.parties.employer))}
             >
-              {outcome.parties.employer}
+              {outcome.parties.employer.name}
             </FilterLink>
           </dd>
         </OutcomeDetails>

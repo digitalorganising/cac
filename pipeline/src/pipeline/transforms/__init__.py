@@ -191,17 +191,29 @@ def get_durations(key_dates, outcome: RecognitionOutcome):
     }
 
 
-def get_company(company: CompanyRecord, employer_name: str):
-    """display.company: the employer's record, named as in this outcome's title."""
+def get_employer(employer_name: str, company: CompanyRecord | None):
+    """display.parties.employer: named as in this outcome's title, with its company
+    record. Only an identified employer has an id: the webapp filters others by name."""
+    # Every key, null where it doesn't apply: the indexer's partial updates would
+    # otherwise keep a key from a previous company
+    if company is None:
+        return {
+            "id": None,
+            "name": employer_name,
+            "type": None,
+            "number": None,
+            "registeredName": None,
+            "subtype": None,
+            "sics": [],
+        }
     identified = company.type == "identified"
     differs = identified and name_key(employer_name) != name_key(
         company.registered_name
     )
-    # Every key, null where it doesn't apply: the indexer's partial updates would
-    # otherwise keep a key from a previous company
     return {
-        "type": company.type,
+        "id": company.id if identified else None,
         "name": employer_name,
+        "type": company.type,
         "number": company.companies_house_number,
         # A trading or former name, not just "Ltd" written as "LIMITED"
         "registeredName": company.registered_name if differs else None,
@@ -217,10 +229,10 @@ def get_company(company: CompanyRecord, employer_name: str):
     }
 
 
-def get_company_type_filter_value(company: dict):
-    if company["type"] == "identified":
+def get_employer_type_filter_value(employer: dict):
+    if employer["type"] == "identified":
         return "identified"
-    return company.get("subtype")
+    return employer["subtype"]
 
 
 def flatten_facets(facets):
@@ -249,9 +261,9 @@ def transform_for_index(outcome: RecognitionOutcome):
     events_json = events.dump_events()
     durations = get_durations(key_dates, outcome)
     json_state = {"value": state.value, "label": state.label}
-    company = (
-        get_company(outcome.company, parties["employer"]) if outcome.company else None
-    )
+    employer = get_employer(parties["employer"], outcome.company)
+    employer_type = get_employer_type_filter_value(employer)
+    sic_sections = list(dict.fromkeys(sic["section"] for sic in employer["sics"]))
 
     return {
         "id": outcome.id,
@@ -262,8 +274,7 @@ def transform_for_index(outcome: RecognitionOutcome):
             "cacUrl": outcome.outcome_url,
             "lastUpdated": outcome.last_updated,
             "state": json_state,
-            "parties": parties,
-            "company": company,
+            "parties": {"unions": parties["unions"], "employer": employer},
             "bargainingUnit": bu,
             "ballot": ballot,
             "events": events_json,
@@ -275,7 +286,11 @@ def transform_for_index(outcome: RecognitionOutcome):
             "reference": outcome.id,
             "state": state.value,
             "parties.unions": parties["unions"],
-            "parties.employer": parties["employer"],
+            "parties.employer.id": employer["id"],
+            "parties.employer.name": employer["name"],
+            "parties.employer.type": employer_type,
+            "parties.employer.sics.section": sic_sections,
+            "parties.employer.sics.code": [sic["code"] for sic in employer["sics"]],
             "bargainingUnit.size": bu["size"] if bu else None,
             "events.type": [e["type"]["value"] for e in events_json],
             "events.date": [e["date"] for e in events_json],
@@ -327,42 +342,24 @@ def transform_for_index(outcome: RecognitionOutcome):
                 if ballot and ballot.get("spoiled")
                 else None
             ),
-            "company.number": (
-                company["number"] if company and company.get("number") else None
-            ),
-            "company.type": (
-                get_company_type_filter_value(company) if company else None
-            ),
-            "company.sics.section": (
-                list(dict.fromkeys(sic["section"] for sic in company["sics"]))
-                if company
-                else []
-            ),
-            "company.sics.code": (
-                [sic["code"] for sic in company["sics"]] if company else []
-            ),
         },
         "facet": flatten_facets(
             {
                 "state": json_state,
                 "parties.unions": parties["unions"],
                 "events.type": [e["type"] for e in events_json],
-                "company.type": (
-                    get_company_type_filter_value(company) if company else None
+                # Names applied id filters (with the most common title name)
+                "parties.employer.id": (
+                    {"value": employer["id"], "label": employer["name"]}
+                    if employer["id"]
+                    else None
                 ),
-                "company.sics.section": (
-                    list(dict.fromkeys(sic["section"] for sic in company["sics"]))
-                    if company
-                    else []
-                ),
-                "company.sics.code": (
-                    [
-                        {"value": sic["code"], "label": sic["description"]}
-                        for sic in company["sics"]
-                    ]
-                    if company
-                    else []
-                ),
+                "parties.employer.type": employer_type,
+                "parties.employer.sics.section": sic_sections,
+                "parties.employer.sics.code": [
+                    {"value": sic["code"], "label": sic["description"]}
+                    for sic in employer["sics"]
+                ],
             }
         )
         | {"bargainingUnit.size": bu["size"] if bu else None},

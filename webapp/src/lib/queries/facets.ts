@@ -69,6 +69,45 @@ export const facetAgg = (
   },
 });
 
+/**
+ * Names for the applied `parties.employer` ids, for their filter chips: one bucket per
+ * title name, most common first. Global and filtered only by the ids, so other filters
+ * or a text query that match nothing don't leave a chip without its name.
+ */
+export const employerLabelsAgg = (ids: string[] = []) =>
+  ids.length === 0
+    ? {}
+    : {
+        [facetPrefix + "parties.employer"]: {
+          global: {},
+          aggs: {
+            ids: {
+              filter: { terms: { "filter.parties.employer.id": ids } },
+              aggs: {
+                filtered: {
+                  terms: {
+                    field: facetPrefix + "parties.employer.id",
+                    size: 50,
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+export const employerLabelsOf = (
+  aggregations?: Record<string, OpenSearchTypes.Common_Aggregations.Aggregate>,
+) => {
+  const agg = aggregations?.[facetPrefix + "parties.employer"] as
+    | { ids: OpenSearchTypes.Common_Aggregations.Aggregate }
+    | undefined;
+  return normalizeBuckets(
+    agg && { [facetPrefix + "parties.employer"]: agg.ids },
+    ["parties.employer"],
+  );
+};
+
 export const histogramAgg = (
   name: string,
   filters: OpenSearchTypes.Common_QueryDsl.QueryContainer[],
@@ -117,7 +156,7 @@ export const getFacetProps = (
 };
 
 const labelFacetBucket = (name: string, bucket: Bucket): Bucket => {
-  if (name === "company.type" && typeof bucket.value === "string") {
+  if (name === "parties.employer.type" && typeof bucket.value === "string") {
     return { ...bucket, label: getCompanyTypeLabel(bucket.value) };
   }
   return bucket;

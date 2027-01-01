@@ -20,12 +20,18 @@ import {
   kindBucketsOf,
   searchOutcomes,
 } from "./common";
-import { Bucket, facetAgg, normalizeBuckets } from "./facets";
+import {
+  Bucket,
+  employerLabelsAgg,
+  employerLabelsOf,
+  facetAgg,
+  normalizeBuckets,
+} from "./facets";
 
 // Access outcomes live in their own index, with a subset of the recognition filters.
 export type AccessFilterOptions = Pick<
   FilterOptions,
-  "parties.unions" | "parties.employer" | "reference"
+  "parties.unions" | "parties.employer" | "parties.employer.name" | "reference"
 >;
 
 export type AccessSortKey = (typeof accessSortKeys)[number];
@@ -53,6 +59,7 @@ export const accessParamsToOptions = (
     query: params.query ?? undefined,
     "parties.unions": params["parties.unions"],
     "parties.employer": params["parties.employer"],
+    "parties.employer.name": params["parties.employer.name"],
     reference: params.reference ? [params.reference] : undefined,
     sortKey,
     sortOrder,
@@ -102,7 +109,7 @@ export type AccessMultiSelectFacet =
   (typeof accessMultiSelectFacetNames)[number];
 
 export type AccessFacets = {
-  multiSelect: Record<AccessMultiSelectFacet, Bucket[]>;
+  multiSelect: Record<AccessMultiSelectFacet | "parties.employer", Bucket[]>;
   /** Each tab's count for this search, from the same request. */
   counts: OutcomeCounts;
 };
@@ -123,13 +130,16 @@ export const getAccessFacets = async (
         should: getQuery(options),
       },
     },
-    aggs: byKindAgg(
-      filters,
-      Object.assign(
-        {},
-        ...accessMultiSelectFacetNames.map((name) => facetAgg(name, filters)),
+    aggs: {
+      ...employerLabelsAgg(options["parties.employer"]),
+      ...byKindAgg(
+        filters,
+        Object.assign(
+          {},
+          ...accessMultiSelectFacetNames.map((name) => facetAgg(name, filters)),
+        ),
       ),
-    ),
+    },
   };
   if (debug) {
     console.log("Request body (access facets):", body);
@@ -141,7 +151,10 @@ export const getAccessFacets = async (
 
   const { counts, facets } = kindBucketsOf(response.body.aggregations);
   return {
-    multiSelect: normalizeBuckets(facets.access, accessMultiSelectFacetNames),
+    multiSelect: {
+      ...normalizeBuckets(facets.access, accessMultiSelectFacetNames),
+      ...employerLabelsOf(response.body.aggregations),
+    },
     counts,
   };
 };

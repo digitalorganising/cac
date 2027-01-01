@@ -36,6 +36,7 @@ function TabsWithSearch({ tab }: { tab: OutcomeTab }) {
     query: searchParams.get("query"),
     "parties.unions": searchParams.getAll("parties.unions"),
     "parties.employer": searchParams.getAll("parties.employer"),
+    "parties.employer.name": searchParams.getAll("parties.employer.name"),
     reference: searchParams.get("reference"),
   });
   return (

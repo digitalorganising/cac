@@ -5,6 +5,7 @@ import {
 } from "@radix-ui/react-icons";
 import {
   RecognitionFacets,
+  type RecognitionMultiSelectFacet,
   recognitionCompanyMultiSelectFacetNames,
   recognitionCoreMultiSelectFacetNames,
 } from "@/lib/queries/recognition";
@@ -46,9 +47,7 @@ export default async function DesktopControls({
   facetsPromise: Promise<RecognitionFacets>;
 }) {
   const facets = await facetsPromise;
-  const renderMultiSelect = (
-    names: readonly (keyof RecognitionFacets["multiSelect"])[],
-  ) =>
+  const renderMultiSelect = (names: readonly RecognitionMultiSelectFacet[]) =>
     names.map((name) => (
       <MultiSelectDesktop
         key={name}

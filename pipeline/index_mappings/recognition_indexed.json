@@ -108,9 +108,20 @@
               }
             },
             "employer": {
-              "type": "text",
-              "fields": {
-                "keyword": {
+              "properties": {
+                "id": {
+                  "type": "keyword"
+                },
+                "name": {
+                  "type": "text"
+                },
+                "type": {
+                  "type": "keyword"
+                },
+                "sics.section": {
+                  "type": "keyword"
+                },
+                "sics.code": {
                   "type": "keyword"
                 }
               }
@@ -182,18 +193,6 @@
         },
         "ballot.spoiled.percentBU": {
           "type": "float"
-        },
-        "company.number": {
-          "type": "keyword"
-        },
-        "company.type": {
-          "type": "keyword"
-        },
-        "company.sics.section": {
-          "type": "keyword"
-        },
-        "company.sics.code": {
-          "type": "keyword"
         }
       }
     },
@@ -211,13 +210,16 @@
         "bargainingUnit.size": {
           "type": "integer"
         },
-        "company.type": {
+        "parties.employer.type": {
           "type": "keyword"
         },
-        "company.sics.section": {
+        "parties.employer.sics.section": {
           "type": "keyword"
         },
-        "company.sics.code": {
+        "parties.employer.sics.code": {
+          "type": "keyword"
+        },
+        "parties.employer.id": {
           "type": "keyword"
         }
       }

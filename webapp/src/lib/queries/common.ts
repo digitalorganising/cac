@@ -32,12 +32,13 @@ export type QueryOptions = {
 export type FilterOptions = {
   "parties.unions"?: string[];
   "parties.employer"?: string[];
+  "parties.employer.name"?: string[];
   reference?: string[];
   state?: string[];
   "events.type"?: string[];
-  "company.type"?: string[];
-  "company.sics.section"?: string[];
-  "company.sics.code"?: string[];
+  "parties.employer.type"?: string[];
+  "parties.employer.sics.section"?: string[];
+  "parties.employer.sics.code"?: string[];
   "events.date.from"?: string;
   "events.date.to"?: string;
   "bargainingUnit.size.from"?: number;
@@ -179,12 +180,13 @@ const filterDuration = (from?: number, to?: number) => {
 export const getFilters = ({
   "parties.unions": unions,
   "parties.employer": employer,
+  "parties.employer.name": employerName,
   reference,
   state,
   "events.type": eventsType,
-  "company.type": companyType,
-  "company.sics.section": companySicsSection,
-  "company.sics.code": companySicsCode,
+  "parties.employer.type": employerType,
+  "parties.employer.sics.section": employerSicsSection,
+  "parties.employer.sics.code": employerSicsCode,
   "events.date.from": eventsDateFrom,
   "events.date.to": eventsDateTo,
   "bargainingUnit.size.from": bargainingUnitSizeFrom,
@@ -194,12 +196,14 @@ export const getFilters = ({
 }: FilterOptions): OpenSearchTypes.Common_QueryDsl.QueryContainer[] =>
   [
     filterText("parties.unions", unions),
-    filterText("parties.employer", employer),
+    // Named for the employer, not its id field (RFC 037: see AGENTS.md)
+    filterKeyword("parties.employer.id", employer),
+    filterText("parties.employer.name", employerName),
     filterKeyword("state", state),
     filterKeyword("events.type", eventsType),
-    filterKeyword("company.type", companyType),
-    filterKeyword("company.sics.section", companySicsSection),
-    filterKeyword("company.sics.code", companySicsCode),
+    filterKeyword("parties.employer.type", employerType),
+    filterKeyword("parties.employer.sics.section", employerSicsSection),
+    filterKeyword("parties.employer.sics.code", employerSicsCode),
     filterKeyword("reference", reference),
     filterRange("events.date", eventsDateFrom, eventsDateTo),
     filterRange(
