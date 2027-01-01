@@ -5,31 +5,35 @@ import { hasDeepProperty } from "../utils";
 
 export type Bucket = { value: string | number; label?: string; count: number };
 
-export const normalizeBuckets = (
-  aggregations: Record<string, OpenSearchTypes.Common_Aggregations.Aggregate>,
-  names: readonly string[],
-): Record<string, Bucket[]> =>
+/**
+ * Each named facet's buckets: none for a facet missing from the response, as all are
+ * when a search matches no outcomes of the page's kind.
+ */
+export const normalizeBuckets = <const K extends string>(
+  aggregations:
+    | Record<string, OpenSearchTypes.Common_Aggregations.Aggregate>
+    | undefined,
+  names: readonly K[],
+): Record<K, Bucket[]> =>
   Object.fromEntries(
-    names.flatMap((name) => {
+    names.map((name) => {
       const agg = aggregations?.[facetPrefix + name];
       if (!agg || !("filtered" in agg)) {
-        return [];
+        return [name, []];
       }
       const buckets = agg.filtered
         .buckets as OpenSearchTypes.Common_Aggregations.StringTermsBucket[];
       return [
-        [
-          name,
-          buckets.map(({ key, doc_count }) =>
-            labelFacetBucket(name, {
-              ...getFacetProps(key),
-              count: doc_count,
-            }),
-          ),
-        ],
+        name,
+        buckets.map(({ key, doc_count }) =>
+          labelFacetBucket(name, {
+            ...getFacetProps(key),
+            count: doc_count,
+          }),
+        ),
       ];
     }),
-  );
+  ) as Record<K, Bucket[]>;
 
 export const facetPrefix = "facet.";
 
