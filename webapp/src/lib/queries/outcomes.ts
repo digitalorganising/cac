@@ -7,7 +7,6 @@ import type { AccessOutcome, Outcome, RecognitionOutcome } from "../types";
 import {
   type AccessFacets,
   type AccessFilterOptions,
-  type AccessMultiSelectFacet,
   accessMultiSelectFacetNames,
 } from "./access";
 import { getClient } from "./client";
@@ -21,7 +20,6 @@ import {
   searchOutcomeHits,
 } from "./common";
 import {
-  Bucket,
   employerLabelsAgg,
   employerLabelsOf,
   facetAgg,
@@ -102,15 +100,12 @@ export const getOutcomesFacets = async (
     console.log("Request body (outcomes facets):", JSON.stringify(body));
   }
   const response = await client.search({ index: bothIndices, body });
-  const buckets = normalizeBuckets(
-    response.body.aggregations ?? {},
-    accessMultiSelectFacetNames,
-  );
   return {
     multiSelect: {
-      ...(Object.fromEntries(
-        accessMultiSelectFacetNames.map((name) => [name, buckets[name] ?? []]),
-      ) as Record<AccessMultiSelectFacet, Bucket[]>),
+      ...normalizeBuckets(
+        response.body.aggregations,
+        accessMultiSelectFacetNames,
+      ),
       ...employerLabelsOf(response.body.aggregations),
     },
     counts: kindBucketsOf(response.body.aggregations).counts,
