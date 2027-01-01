@@ -989,3 +989,80 @@ def test_events_from_outcome_para_35_missing_document_url():
     assert "sourceDocumentUrl" not in events[0]
     assert events[1]["type"]["value"] == "application_p35_valid"
     assert "sourceDocumentUrl" not in events[1]
+
+
+BARGAINING_UNIT = {
+    "description": "All workers",
+    "size_considered": True,
+    "size": 100,
+    "claimed_membership": 60,
+    "membership": 55,
+}
+
+
+def acceptance(application_date, decision_date):
+    return {
+        "decision_date": decision_date,
+        "success": True,
+        "rejection_reasons": [],
+        "application_date": application_date,
+        "end_of_acceptance_period": None,
+        "bargaining_unit": BARGAINING_UNIT,
+        "bargaining_unit_agreed": True,
+        "petition_signatures": None,
+    }
+
+
+@pytest.mark.parametrize(
+    "id, last_updated, extracted_data, withdrawn",
+    [
+        (
+            "TUR1/0887(2014)",
+            "2014-11-06T14:20:23+00:00",
+            {
+                "acceptance_decision": acceptance("2014-09-04", "2014-11-05"),
+                "validity_decision": {
+                    "decision_date": "2014-12-15",
+                    "valid": True,
+                    "rejection_reasons": [],
+                    "new_bargaining_unit": BARGAINING_UNIT,
+                },
+                "application_withdrawn": None,
+            },
+            "2014-12-15",
+        ),
+        (
+            "TUR1/1198(2020)",
+            "2020-08-20T14:57:00+01:00",
+            {
+                "acceptance_decision": acceptance("2020-08-20", "2020-09-16"),
+                "application_withdrawn": None,
+            },
+            "2020-09-16",
+        ),
+        (
+            "TUR1/1548(2026)",
+            "2026-07-06T10:22:35+01:00",
+            {
+                "acceptance_decision": acceptance("2026-04-22", "2026-07-03"),
+                "case_closure": {"decision_date": "2026-10-02"},
+                "application_withdrawn": None,
+            },
+            "2026-10-02",
+        ),
+    ],
+)
+def test_events_from_outcome_known_bad_withdrawals(
+    id, last_updated, extracted_data, withdrawn
+):
+    outcome = create_outcome(
+        id=id,
+        last_updated=last_updated,
+        extracted_data=extracted_data,
+        document_urls={k: f"https://example.com/{k}" for k in extracted_data},
+    )
+
+    events = events_from_outcome(outcome)
+
+    assert events.labelled_state().value == "withdrawn"
+    assert str(events.event_list[-1].date)[:10] == withdrawn

@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from ..types.documents import DocumentType
 
 
@@ -14,13 +16,24 @@ def fix_extracted_data(outcome):
             )
             outcome.extracted_data[DocumentType.recognition_decision] = data
             return outcome
+        case "TUR1/0887(2014)":
+            # Withdrawn at some point after the validity decision, but the public "last
+            # updated" date is before it
+            outcome.last_updated = datetime(2014, 12, 15, tzinfo=timezone.utc)
+            return outcome
         case "TUR1/1198(2020)":
             # Public "last updated" date is wrong
-            outcome.last_updated = "2020-09-16"
+            outcome.last_updated = datetime(2020, 9, 16, tzinfo=timezone.utc)
             return outcome
         case "TUR1/1184(2020)":
             # Public "last updated" date is wrong
-            outcome.last_updated = "2020-10-21"
+            outcome.last_updated = datetime(2020, 10, 21, tzinfo=timezone.utc)
+            return outcome
+        case "TUR1/1548(2026)":
+            # The withdrawal was first published as a case closure, and the public "last
+            # updated" date is before it
+            outcome.extracted_data.pop(DocumentType.case_closure, None)
+            outcome.last_updated = datetime(2026, 10, 2, tzinfo=timezone.utc)
             return outcome
         case _:
             return outcome
