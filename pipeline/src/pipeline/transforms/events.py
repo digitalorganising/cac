@@ -31,8 +31,9 @@ def doc_ordering(fallback_date):
 
 
 def events_from_outcome(outcome):
-    fallback_date = date_parse(outcome.last_updated.isoformat()[:10])
+    # First, because it can correct last_updated
     fixed_outcome = fix_extracted_data(outcome)
+    fallback_date = date_parse(fixed_outcome.last_updated.isoformat()[:10])
     data = fixed_outcome.extracted_data
     sorted_docs = OrderedDict(sorted(data.items(), key=doc_ordering(fallback_date)))
     document_urls = outcome.document_urls
