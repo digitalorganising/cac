@@ -140,14 +140,8 @@ export const getAccessFacets = async (
   }
 
   const { counts, facets } = kindBucketsOf(response.body.aggregations);
-  const buckets = normalizeBuckets(
-    facets.access ?? {},
-    accessMultiSelectFacetNames,
-  );
   return {
-    multiSelect: Object.fromEntries(
-      accessMultiSelectFacetNames.map((name) => [name, buckets[name] ?? []]),
-    ) as Record<AccessMultiSelectFacet, Bucket[]>,
+    multiSelect: normalizeBuckets(facets.access, accessMultiSelectFacetNames),
     counts,
   };
 };

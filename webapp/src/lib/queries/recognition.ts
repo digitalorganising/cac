@@ -104,12 +104,6 @@ export type RecognitionFacets = {
 
 export type GetRecognitionFacetsOptions = QueryOptions & FilterOptions;
 
-const pick = <T extends object, const K extends keyof T>(
-  obj: T,
-  keys: readonly K[],
-): Pick<T, K> =>
-  Object.fromEntries(keys.map((key) => [key, obj[key]])) as Pick<T, K>;
-
 export const getRecognitionFacets = async (
   options: GetRecognitionFacetsOptions,
   debug = false,
@@ -151,13 +145,15 @@ export const getRecognitionFacets = async (
   }
 
   const { counts, facets } = kindBucketsOf(response.body.aggregations);
-  const bucketedFacets = normalizeBuckets(facets.recognition ?? {}, [
-    ...recognitionMultiSelectFacetNames,
-    ...recognitionHistogramFacetNames,
-  ]);
   return {
-    multiSelect: pick(bucketedFacets, recognitionMultiSelectFacetNames),
-    histogram: pick(bucketedFacets, recognitionHistogramFacetNames),
+    multiSelect: normalizeBuckets(
+      facets.recognition,
+      recognitionMultiSelectFacetNames,
+    ),
+    histogram: normalizeBuckets(
+      facets.recognition,
+      recognitionHistogramFacetNames,
+    ),
     counts,
   };
 };

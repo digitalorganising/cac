@@ -94,14 +94,11 @@ export const getOutcomesFacets = async (
     console.log("Request body (outcomes facets):", JSON.stringify(body));
   }
   const response = await client.search({ index: bothIndices, body });
-  const buckets = normalizeBuckets(
-    response.body.aggregations ?? {},
-    accessMultiSelectFacetNames,
-  );
   return {
-    multiSelect: Object.fromEntries(
-      accessMultiSelectFacetNames.map((name) => [name, buckets[name] ?? []]),
-    ) as AccessFacets["multiSelect"],
+    multiSelect: normalizeBuckets(
+      response.body.aggregations,
+      accessMultiSelectFacetNames,
+    ),
     counts: kindBucketsOf(response.body.aggregations).counts,
   };
 };
